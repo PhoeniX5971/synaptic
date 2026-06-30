@@ -19,3 +19,5 @@ env/
 # tests
 test*
 docs.py
+
+logs/
