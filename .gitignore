@@ -16,8 +16,9 @@ env/
 # .env
 .env
 
-# tests
-test*
-docs.py
+# Test/tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
 
 logs/
