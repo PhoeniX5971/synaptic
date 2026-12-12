@@ -8,7 +8,6 @@ from synaptic import Agent, EventBus, History, Tool, ToolCall, ResponseChunk
 from synaptic.agent.session import BudgetExceeded
 from synaptic.core import _runner
 from synaptic.core._ownership import operation
-from synaptic.providers._bridge import stream
 from synaptic.run import ThreadScheduler
 from tests.test_completion_contract import fixture_model
 
@@ -39,8 +38,6 @@ def test_scheduler_is_responsive_and_cancelled_effect_keeps_capacity():
         scheduler.close()
         with pytest.raises(RuntimeError):
             await scheduler.run(lambda: None)
-        with pytest.raises(RuntimeError):
-            await asyncio.wait_for(anext(stream(lambda: iter([]), scheduler)), 1)
 
     asyncio.run(run())
 

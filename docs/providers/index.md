@@ -43,9 +43,9 @@ All providers return `ResponseMem` from `invoke` and `ainvoke`, and
 
 ## Async Streaming
 
-OpenAI, DeepSeek, Universal, Claude, Gemini, and XAI use native async streaming.
-Together and Vertex stream through a background thread with abort checks because
-their sync SDK surface is the stable path used here.
+All providers stream through their SDK's native async client; no adapter uses a
+background thread. Together uses `AsyncTogether` for streaming and the synchronous
+`Together` client for `invoke`.
 
 ## Universal OpenAI
 

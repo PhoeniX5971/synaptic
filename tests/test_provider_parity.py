@@ -265,28 +265,3 @@ def test_xai_sdk_response_and_limits():
         assert captured[0]['max_tokens'] == 77 and captured[1]['max_tokens'] == 33
         await adapter.aclose()
     asyncio.run(run())
-
-
-def test_together_bounded_sdk_bridge_usage_and_limits():
-    from openai.types.chat import ChatCompletion, ChatCompletionChunk
-    from synaptic.providers.together import TogetherAdapter
-    response = ChatCompletion(id='response', object='chat.completion', created=0, model='fixture',
-        choices=[{'index': 0, 'finish_reason': 'stop', 'message': {'role': 'assistant', 'content': 'answer'}}],
-        usage={'prompt_tokens': 12, 'completion_tokens': 3, 'total_tokens': 15})
-    chunks = [ChatCompletionChunk(id='response', object='chat.completion.chunk', created=0, model='fixture',
-        choices=[{'index': 0, 'finish_reason': 'stop', 'delta': {'content': 'answer'}}],
-        usage={'prompt_tokens': 12, 'completion_tokens': 3, 'total_tokens': 15})]
-    captured = []
-    def create(**kwargs):
-        captured.append(kwargs)
-        return iter(chunks) if kwargs.get('stream') else response
-    async def run():
-        with patch('synaptic.providers.together.model.Together', return_value=NS(chat=NS(completions=NS(create=create)))):
-            adapter = TogetherAdapter(**options())
-        sync = adapter.invoke('prompt')
-        output = [c async for c in adapter.astream('prompt', max_tokens=33)]
-        assert sync.message == output[-1].text == 'answer'
-        assert (output[-1].input_tokens, output[-1].output_tokens) == (12, 3)
-        assert captured[0]['max_tokens'] == 77 and captured[1]['max_tokens'] == 33
-        await adapter.aclose()
-    asyncio.run(run())

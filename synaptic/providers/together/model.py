@@ -1,11 +1,9 @@
 import inspect
-from .._bridge import stream
 from .._chat import assemble, response_memory
-from ...run.scheduling import ThreadScheduler
 from ...core.capabilities import Capabilities
 from typing import Any, Dict, List, Optional
 
-from together import Together
+from together import AsyncTogether, Together
 
 from ...core.base import BaseModel, History, ResponseFormat, ResponseMem
 from ...core.tool import Tool, ToolRegistry, collect_tools, register_callback
@@ -13,7 +11,7 @@ from .helpers import messages
 
 
 class TogetherAdapter(BaseModel):
-    capabilities = Capabilities(images=True, audio=True, async_transport="bounded-thread")
+    capabilities = Capabilities(images=True, audio=True)
 
     def __init__(
         self,
@@ -28,8 +26,9 @@ class TogetherAdapter(BaseModel):
         tool_registry: Optional[ToolRegistry] = None,
         max_tokens: int = 1024,
     ):
+        # The SDK's own async client streams natively; no worker thread is involved.
         self.client = Together(api_key=api_key)
-        self._scheduler = ThreadScheduler(1)
+        self.async_client = AsyncTogether(api_key=api_key)
         self.model = model
         self.history = history
         self.bound_tools = list(tools or [])
@@ -86,8 +85,9 @@ class TogetherAdapter(BaseModel):
         return response_memory(response)
 
     async def astream(self, prompt, role="user", images=None, audio=None, abort=None, **kwargs):
-        request = self._request(prompt, role, images, audio, True, kwargs)
-        source = stream(lambda: self.client.chat.completions.create(**request), self._scheduler)
+        source = await self.async_client.chat.completions.create(
+            **self._request(prompt, role, images, audio, True, kwargs)
+        )
         source = assemble(source, abort)
         try:
             async for chunk in source:

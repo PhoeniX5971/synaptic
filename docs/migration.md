@@ -195,3 +195,11 @@ isolated target, so run it with that host rather than a bare core-only Python in
 `transient()` now treats HTTP transport errors (broken or timed-out connections and
 streams) as temporary, so existing `Retry`/`retry` users will see those retried before
 first output. Agents do not retry unless given `retry=`.
+
+## Together streams natively
+
+- `Provider.TOGETHER` streaming now uses the SDK's `AsyncTogether` client instead of a
+  worker thread draining the synchronous iterator. `invoke` is unchanged.
+- `TogetherAdapter.capabilities.async_transport` is now `"native"` (was `"bounded-thread"`).
+- Close Together models with `await model.aclose()` (or `close()` for the sync client) as
+  for other providers; the async client holds its own connection pool.

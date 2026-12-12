@@ -14,7 +14,7 @@ by Model before dispatch. Select the appropriate model and provider configuratio
 | Claude | claude / anthropic 0.84.0 | yes | no | native message events | native; forced structured-output tool |
 | Gemini | gemini / google-genai 1.61.0 | yes | yes | native | native when supplied; generated otherwise; response schema |
 | Vertex | vertex / google-cloud-aiplatform 1.71.1 | no | yes | native generate_content_async | local stable IDs; response schema/JSON MIME |
-| Together | together / 2.2.0 | transport supports | transport supports | bounded thread bridge | native; JSON object |
+| Together | together / 2.2.0 | transport supports | transport supports | native AsyncTogether | native; JSON object |
 | xAI | xai / 1.8.1 | yes | no | native gRPC | native; JSON Schema |
 
 Constructor max_tokens and per-call overrides are forwarded on sync/async paths.
@@ -26,8 +26,9 @@ a file upload alone is not an established audio message contract.
 Evidence: test_provider_sdk_contract.py uses real OpenAI SDK serialization/parsing
 and httpx.MockTransport for OpenAI, DeepSeek and universal endpoints.
 test_provider_parity.py exercises installed SDK response/event types and captured
-requests for Google, Anthropic, Vertex and xAI; Together's blocking iterator bridge
-uses the compatible Chat response fixture. test_history_contract.py and the retained
+requests for Google, Anthropic, Vertex and xAI; test_together_native_stream.py runs
+the installed together SDK (sync and async clients) over httpx.MockTransport,
+including early close and abort of the HTTP stream. test_history_contract.py and the retained
 test_adapters.py exercise history conversion. These are SDK/adapter fixtures, not
 live-service or model qualification. No credentials or provider network requests
 were used. Future SDK versions inside dependency ranges remain unqualified until rerun.

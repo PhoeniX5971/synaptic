@@ -40,9 +40,9 @@ async for chunk in model.astream("Long task", abort=abort):
         abort.set()
 ```
 
-Native async adapters stop cooperatively. Together and Vertex use background
-threads because their SDKs do not provide the same async streaming surface; they
-also check the abort event.
+Every adapter streams through its SDK's native async API and stops cooperatively
+when the abort event is set; closing the stream early also closes the provider
+connection.
 
 ## EventBus
 

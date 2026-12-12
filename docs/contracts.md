@@ -61,8 +61,8 @@ execution of tool effects is introduced. Capacity stays occupied until the actua
 worker finishes, even if its awaiting task is cancelled. Close owned schedulers;
 Python cannot forcibly stop an already-running thread. Provider media conversion
 performs bounded reads (16 MiB, URL timeout 10 seconds); prepare/cache media outside
-latency-sensitive loops. Together's synchronous stream uses a bounded worker and
-queue; other adapters use native async streaming APIs.
+latency-sensitive loops. Every adapter, Together included, streams through
+its SDK's native async API.
 
 Session outcomes are `completed`, `failed`, `cancelled`, or `exhausted`. The compatible
 successful state is `done`; unsuccessful states match their outcomes. `reset()`
