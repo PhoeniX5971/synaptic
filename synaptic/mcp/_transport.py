@@ -18,10 +18,12 @@ async def open_transport(server):
         async with stdio_client(params) as streams:
             yield streams
     elif isinstance(server, HttpMCPServer):
-        import httpx
+        import mcp.client.streamable_http as sdk_http
 
-        async with httpx.AsyncClient(headers=server.headers, timeout=30.0) as client:
-            async with streamable_http_client(server.url, http_client=client) as (read, write, _):
-                yield read, write
+        # MCP SDK 2 moved to httpx2 and yields two streams where SDK 1 yielded three values.
+        http = getattr(sdk_http, "httpx2", None) or __import__("httpx")
+        async with http.AsyncClient(headers=server.headers, timeout=30.0) as client:
+            async with streamable_http_client(server.url, http_client=client) as streams:
+                yield streams[0], streams[1]
     else:
         raise TypeError("Unsupported MCP server config")

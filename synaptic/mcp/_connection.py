@@ -169,7 +169,9 @@ class Connection:
             async with ClientSession(read, write, message_handler=self._on_message) as session:
                 async with asyncio.timeout(self.connect_timeout):
                     initialized = await session.initialize()
-                self.protocol_version = str(initialized.protocolVersion)
+                # MCP SDK 2 exposes snake_case attributes; SDK 1 the wire's camelCase.
+                version = getattr(initialized, "protocol_version", None)
+                self.protocol_version = str(version or getattr(initialized, "protocolVersion"))
                 self.session = session
                 self.state = ConnectionState.CONNECTED
                 assert self._ready is not None

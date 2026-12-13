@@ -1,6 +1,8 @@
 """Bounded all-or-nothing tool catalog discovery."""
 
 import asyncio
+import importlib
+import inspect
 import json
 from dataclasses import dataclass
 from typing import Any
@@ -26,6 +28,16 @@ class DiscoveryLimits:
             raise ValueError("Discovery timeout must be positive and finite")
 
 
+async def _page(session, cursor):
+    """One tools/list page; MCP SDK 2 takes a params object where SDK 1 took `cursor=`."""
+    if "cursor" in inspect.signature(session.list_tools).parameters:
+        return await session.list_tools(cursor=cursor)
+    if cursor is None:
+        return await session.list_tools()
+    params = importlib.import_module("mcp_types").PaginatedRequestParams(cursor=cursor)
+    return await session.list_tools(params=params)
+
+
 async def discover(session, limits: DiscoveryLimits) -> list:
     from jsonschema.validators import validator_for
 
@@ -35,7 +47,7 @@ async def discover(session, limits: DiscoveryLimits) -> list:
     cursor, size = None, 0
     async with asyncio.timeout(limits.timeout):
         for _ in range(limits.max_pages):
-            page = await session.list_tools(cursor=cursor)
+            page = await _page(session, cursor)
             data = json_value(page)
             size += len(json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8"))
             if size > limits.max_bytes:

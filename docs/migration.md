@@ -54,8 +54,8 @@ Discovery consumes all pages and returns a copy; limit/validation/timeout failur
 preserve the previous catalog. MCPHub accepts existing server configs but its
 registry refresh/removal semantics are still under review.
 
-Install the MCP extra (`mcp>=1.30,<2`). Only 1.30.0 is measured so far; 2.x is
-excluded pending an explicit API/protocol migration.
+Install the MCP extra (`mcp>=1.30,<3`). At the time of this note only 1.30.0 was
+measured; MCP SDK 2 support was added later (see "Newer SDK majors" below).
 
 ## Completed follow-up contracts
 
@@ -241,3 +241,15 @@ first output. Agents do not retry unless given `retry=`.
   `TimeoutError`.
 - New `MCPHub(request_timeout=, connect_timeout=)`; new exports `MCPTimeoutError`.
 - `repr(HttpMCPServer)` / `repr(StdioMCPServer)` no longer show headers or env.
+- A second run on a finished session no longer raises `Session is 'done'`; code that
+  relied on that error to prevent reuse must check `session.state` itself.
+
+## Newer SDK majors
+
+- Extras now allow the next major of each SDK: openai 3, anthropic 2, google-genai 2,
+  google-cloud-aiplatform 2, together 3 and mcp 2. The lock file pins those; the
+  previous majors still pass the test and typing gate.
+- MCP SDK 2 needed client changes (renamed error class, moved constants, snake_case
+  fields, pagination parameters, httpx2 transport); Synaptic handles both SDK majors
+  with the same public behaviour, except that SDK 2 drops unknown vendor fields from
+  tool results.

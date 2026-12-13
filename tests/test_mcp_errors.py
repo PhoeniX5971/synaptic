@@ -4,8 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 pytest.importorskip("mcp")
-from mcp.shared.exceptions import McpError
-from mcp.types import ErrorData
+from tests._mcp_sdk import sdk_error
 
 from synaptic.mcp import MCPProtocolError, MCPTransportError, StdioMCPServer
 from synaptic.mcp.session import MCPSession
@@ -21,9 +20,7 @@ def test_call_failure_categories_and_protocol_details(kind):
 
         async def call_tool(*args, **kwargs):
             if kind == "protocol":
-                raise McpError(
-                    ErrorData(code=-32602, message="invalid params", data={"field": "x"})
-                )
+                raise sdk_error(-32602, "invalid params", {"field": "x"})
             if kind == "transport":
                 raise ConnectionError("closed")
             return SimpleNamespace(isError=True, content=[])

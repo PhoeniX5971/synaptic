@@ -19,17 +19,23 @@ uv run --frozen --all-extras python scripts/check_release.py
 
 The tracked CI workflow has not completed a run on GitHub yet: it failed at startup
 until a workflow-file error was corrected, and no run has confirmed the correction. These
-results are local only. The workflow also runs macOS and Windows as non-gating jobs;
-neither platform has a result yet.
+results are local only. The workflow also runs macOS and Windows as non-gating jobs.
 
-**Dependency versions.** The versions in `uv.lock` are the ones measured: openai 2.54,
-anthropic 0.125, google-genai 1.75, google-cloud-aiplatform 1.165, together 2.42,
-xai-sdk 1.21, mcp 1.30, pydantic 2.14, httpx 0.29. The extras allow a range below each
-SDK's next major version. Newer majors exist for most of them (openai 3, anthropic 1 and
-2, google-genai 2 and 3, google-cloud-aiplatform 2, together 3, mcp 2) and are **not
-supported yet**: in a trial the provider adapters mostly worked, but the MCP 2 client
-API differs and breaks Synaptic's MCP error handling. A project that needs one of those
-majors cannot install the matching Synaptic extra today.
+**Dependency versions.** Each extra allows two major versions of its SDK, and both
+ends have been measured with the same code:
+
+| SDK | Locked and release-checked | Previous major, quality gate only | Allowed range |
+| --- | --- | --- | --- |
+| openai (also DeepSeek, Universal OpenAI) | 3.68 | 2.54 | >=2.16,<4 |
+| anthropic | 2.20 | 0.125 | >=0.84,<3 |
+| google-genai | 2.34 | 1.75 | >=1.61,<3 |
+| google-cloud-aiplatform | 2.12 | 1.165 | >=1.71,<3 |
+| together | 3.7 | 2.42 | >=2.2,<4 |
+| mcp | 2.3 | 1.30 | >=1.30,<3 |
+| xai-sdk | 1.21 | — | >=1.8,<2 |
+
+Versions between those points, anthropic 1.x and google-genai 3.x are not measured;
+google-genai 3 is outside the allowed range.
 
 Not measured: Windows, macOS, other interpreters, SDK versions outside `uv.lock`, and
 live provider services. Provider adapters are verified against the pinned SDK types
@@ -86,7 +92,9 @@ events and the provider adapters are the established core.
   tools on one server can make others wait for a slot.
 - The tool list is refreshed after a reconnect or a server's change notice, at the end
   of the next call, not instantly.
-- Only MCP 1.30 is supported; the 2.x client API is not.
+- MCP SDK 1.30 and 2.3 are both supported. With SDK 2, unknown vendor fields on a tool
+  result are dropped by the SDK before Synaptic sees them, so `extensions` is empty;
+  with SDK 1 they are preserved.
 
 **Providers**
 

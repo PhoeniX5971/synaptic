@@ -259,3 +259,19 @@ def test_required_todos_follow_a_swapped_session():
     assert [item.id for item in todos.open_required()] == ["r1"]
     with pytest.raises(BudgetExceeded):
         agent.run("go")
+
+
+@pytest.mark.parametrize("mode", ["sync", "async", "stream"])
+def test_a_finished_session_accepts_a_follow_up_run_without_reset(mode):
+    agent = Agent(scripted([], "one", "two"))
+
+    async def run():
+        await drive(agent, mode, prompt="first")
+        second = await drive(agent, mode, prompt="second")
+        return second.message
+
+    assert asyncio.run(run()) == "two"
+    assert [m.message for m in agent.session.history.entries] == ["first", "one", "second", "two"]
+    agent.session.state = "running"
+    with pytest.raises(RuntimeError, match="running"):
+        agent.run("third")

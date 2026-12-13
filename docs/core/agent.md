@@ -75,10 +75,9 @@ agent = Agent(model, session=session)
 ```
 
 The agent sets `session.state` to `running` during work and to `done`, `failed`,
-`cancelled` or `exhausted` afterward. A session accepts a new run only when it is
-`idle`: call `session.reset()` before each follow-up run on the same session (a session
-restored with `Session.from_dict` is already idle). Starting a run on any other state
-raises.
+`cancelled` or `exhausted` afterward. A finished session accepts a follow-up run directly, so one `Session` can carry a whole
+conversation; only a session that is currently `running` refuses a new run.
+`session.reset()` still exists and simply marks a finished session idle.
 
 ## Events
 

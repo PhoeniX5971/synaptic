@@ -30,14 +30,14 @@ def agent_with(events, calls):
 @pytest.mark.parametrize("mode", ["sync", "async"])
 def test_tool_end_and_journal_carry_executor_latency(mode):
     seen, bus = [], EventBus(errors="raise")
-    bus.on("tool_start", lambda call: time.sleep(0.05))  # observer time is excluded
+    bus.on("tool_start", lambda call: time.sleep(0.6))  # observer time is excluded
     bus.on("tool_end", lambda call, result: seen.append(result))
     agent, memory = agent_with(bus, [ToolCall("slow", {}, id="a")])
     if mode == "sync":
         results = agent._tool_results(memory.tool_calls, memory)
     else:
         results = asyncio.run(agent._atool_results(memory.tool_calls, memory))
-    assert 15 <= seen[0]["latency_ms"] < 50
+    assert 15 <= seen[0]["latency_ms"] < 500  # generous for slow CI; far below the observer
     assert seen[0]["result"] == ARABIC
     assert "latency_ms" not in results[0]  # the provider-visible receipt is unchanged
     assert memory.tool_outcomes["a"]["latency_ms"] == seen[0]["latency_ms"]

@@ -246,3 +246,26 @@ def test_removing_an_unknown_server_is_a_value_error():
             await hub.remove_server("nope")
 
     asyncio.run(run())
+
+
+def test_failed_start_frees_its_connection_slot_and_overlapping_drains_hold_the_flag(tmp_path):
+    async def run():
+        (tmp_path / "crash").touch()
+        hub = hub_for(tmp_path)
+        try:
+            with pytest.raises(MCPTransportError):
+                await hub.load_server("srv")
+            assert "srv" not in hub.runtime.connected
+            (tmp_path / "crash").unlink()
+            await asyncio.sleep(0.1)
+            await hub.load_server("srv")
+            first = asyncio.create_task(hub.disconnect_server("srv"))
+            second = asyncio.create_task(hub.disconnect_server("srv"))
+            await first
+            assert second.done() or "srv" in hub.runtime.draining
+            await second
+            assert "srv" not in hub.runtime.draining
+        finally:
+            await hub.close()
+
+    asyncio.run(run())

@@ -87,7 +87,7 @@ def test_factory_subagents_run_in_parallel_with_fresh_sessions():
         async def slow(**kwargs):
             from synaptic import ResponseChunk
 
-            await asyncio.sleep(0.05)
+            await asyncio.sleep(0.25)
             yield ResponseChunk(f"done {len(made)}", is_final=True)
 
         model.llm.astream = slow
@@ -105,7 +105,7 @@ def test_factory_subagents_run_in_parallel_with_fresh_sessions():
             await lead.arun("go")
         return loop.time() - started
 
-    assert asyncio.run(drive()) < 0.12 and len(made) == 3
+    assert asyncio.run(drive()) < 0.6 and len(made) == 3  # three 0.25s delegates overlap
     assert len({agent.session.id for agent in made}) == 3
     assert [r["call_id"] for r in lead.session.history.entries[-1].tool_results] == ["d0", "d1", "d2"]
 

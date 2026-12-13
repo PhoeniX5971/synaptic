@@ -40,6 +40,7 @@ class HubRuntime:
         self.connected, self.draining = set(), set()
         self.active, self.used, self.failures = {}, {}, {}
         self._reviving: dict = {}
+        self._drains: dict = {}
         self.closed = False
 
     async def _evict(self, name):
@@ -96,6 +97,10 @@ class HubRuntime:
                 finally:
                     self.active[name] -= 1
                     self.used[name] = time.monotonic()
+                    state = getattr(self.sessions.get(name), "state", "connected")
+                    if state in ("new", "failed", "closed") and not self.active[name]:
+                        # It never became, or no longer is, a live connection.
+                        self.connected.discard(name)
         except TimeoutError:
             if not deadline.expired():  # A request or connect timeout raised inside.
                 raise
@@ -122,6 +127,7 @@ class HubRuntime:
 
     async def disconnect(self, name):
         self.draining.add(name)
+        self._drains[name] = self._drains.get(name, 0) + 1
         errors: list[Exception] = []
         try:
             try:
@@ -139,7 +145,9 @@ class HubRuntime:
             if errors:
                 raise ExceptionGroup("MCP drain/close errors", errors)
         finally:
-            self.draining.discard(name)
+            self._drains[name] -= 1
+            if not self._drains[name]:  # Overlapping drains: the last one clears the flag.
+                self.draining.discard(name)
 
     async def map_load(self, names, load):
         queue: asyncio.Queue[str] = asyncio.Queue()

@@ -37,11 +37,25 @@ class MCPDiscoveryError(ValueError):
 
 
 def classify_error(error: Exception) -> Exception:
-    from mcp.shared.exceptions import McpError
-    from mcp.types import CONNECTION_CLOSED
+    import importlib
+
+    # MCP SDK 2 renamed the error class (McpError -> MCPError) and moved the constants.
+    sdk = importlib.import_module("mcp.shared.exceptions")
+    McpError: Any = getattr(sdk, "MCPError", None) or getattr(sdk, "McpError")
+    try:
+        constants: Any = importlib.import_module("mcp_types")
+    except ImportError:
+        constants = importlib.import_module("mcp.types")
+    CONNECTION_CLOSED = constants.CONNECTION_CLOSED
     import anyio
     import httpx
     from .results import json_value
+
+    transport_errors: tuple = (httpx.TransportError,)
+    try:  # MCP SDK 2 speaks HTTP through httpx2.
+        transport_errors += (importlib.import_module("httpx2").TransportError,)
+    except ImportError:
+        pass
 
     if isinstance(error, McpError):
         if error.error.code in (CONNECTION_CLOSED, 408):
@@ -52,7 +66,7 @@ def classify_error(error: Exception) -> Exception:
         (
             OSError,
             TimeoutError,
-            httpx.TransportError,
+            *transport_errors,
             anyio.BrokenResourceError,
             anyio.ClosedResourceError,
         ),

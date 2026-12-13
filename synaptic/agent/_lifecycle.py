@@ -23,8 +23,8 @@ class AgentLifecycle(AgentState):
     _extension_names: set = set()
 
     def _start(self) -> None:
-        if self.session.state != "idle":
-            raise RuntimeError(f"Session is {self.session.state!r}")
+        if self.session.state == "running":
+            raise RuntimeError("Session is 'running'")
         self._claim(self.model)
         self.session.state = "running"
         self.model.history = self.session.history

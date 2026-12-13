@@ -1,60 +1,95 @@
-"""Credential-free real MCP server used only by local transport tests."""
+"""Credential-free real MCP server used only by local transport tests.
+
+Two pages of tools (`mixed`, then `fail`), a mixed-content result with metadata, a
+JSON-RPC protocol error for the tool `protocol`, and `die` to end the process. The
+MCP SDK changed its low-level server API between major versions 1 and 2, so the same
+behaviour is wired up twice.
+"""
 
 import asyncio
 import os
 import sys
 
-from mcp import types
+import mcp.shared.exceptions as sdk_exceptions
 from mcp.server.lowlevel import Server
 from mcp.server.stdio import stdio_server
 
-server = Server("synaptic-fixture")
+SDK2 = not hasattr(sdk_exceptions, "McpError")
+if SDK2:
+    import mcp_types as types
+else:
+    from mcp import types
 
 
-@server.list_tools()
-async def list_tools(request: types.ListToolsRequest) -> types.ListToolsResult:
-    cursor = request.params.cursor if request and request.params else None
+def tools_page(cursor):
     name = "mixed" if cursor is None else "fail"
-    return types.ListToolsResult(
-        tools=[types.Tool(name=name, inputSchema={"type": "object", "properties": {}})],
-        nextCursor="second" if cursor is None else None,
-    )
+    page = {"tools": [{"name": name, "inputSchema": {"type": "object", "properties": {}}}]}
+    if cursor is None:
+        page["nextCursor"] = "second"
+    return types.ListToolsResult.model_validate(page)
 
 
-@server.call_tool()
-async def call_tool(name: str, arguments: dict) -> types.CallToolResult:
+def tool_result(name):
     if name == "die":
         asyncio.get_running_loop().call_later(0.05, os._exit, 0)
-    return types.CallToolResult(
-        content=[
-            types.TextContent(type="text", text="caption"),
-            types.ImageContent(type="image", data="AA==", mimeType="image/png"),
-        ],
-        structuredContent={"pid": os.getpid()},
-        isError=name == "fail",
-        _meta={"fixture": True},
+    return types.CallToolResult.model_validate(
+        {
+            "content": [
+                {"type": "text", "text": "caption"},
+                {"type": "image", "data": "AA==", "mimeType": "image/png"},
+            ],
+            "structuredContent": {"pid": os.getpid()},
+            "isError": name == "fail",
+            "_meta": {"fixture": True},
+        }
     )
 
 
-_original_call = server.request_handlers[types.CallToolRequest]
+def protocol_error():
+    if SDK2:
+        return sdk_exceptions.MCPError(-32602, "fixture protocol error", {"field": "x"})
+    data = types.ErrorData(code=-32602, message="fixture protocol error", data={"field": "x"})
+    return sdk_exceptions.McpError(data)
 
 
-async def protocol_error_handler(request):
-    from mcp.shared.exceptions import McpError
+def build_v2():
+    async def on_list_tools(context, params):
+        return tools_page(params.cursor if params else None)
 
-    if request.params.name == "protocol":
-        raise McpError(
-            types.ErrorData(code=-32602, message="fixture protocol error", data={"field": "x"})
-        )
-    return await _original_call(request)
+    async def on_call_tool(context, params):
+        if params.name == "protocol":
+            raise protocol_error()
+        return tool_result(params.name)
+
+    return Server("synaptic-fixture", on_list_tools=on_list_tools, on_call_tool=on_call_tool)
 
 
-server.request_handlers[types.CallToolRequest] = protocol_error_handler
+def build_v1():
+    server = Server("synaptic-fixture")
+
+    @server.list_tools()
+    async def list_tools(request: types.ListToolsRequest) -> types.ListToolsResult:
+        return tools_page(request.params.cursor if request and request.params else None)
+
+    @server.call_tool()
+    async def call_tool(name: str, arguments: dict) -> types.CallToolResult:
+        return tool_result(name)
+
+    original = server.request_handlers[types.CallToolRequest]
+
+    async def with_protocol_error(request):
+        if request.params.name == "protocol":
+            raise protocol_error()
+        return await original(request)
+
+    server.request_handlers[types.CallToolRequest] = with_protocol_error
+    return server
 
 
 async def main():
     if len(sys.argv) > 1 and sys.argv[1] == "hang":
         await asyncio.Future()
+    server = build_v2() if SDK2 else build_v1()
     async with stdio_server() as (read, write):
         await server.run(read, write, server.create_initialization_options())
 

@@ -15,6 +15,8 @@ def test_structured_values_round_trip(value):
 
 def test_all_modalities_and_extensions_preserved_without_sdk_objects():
     mcp = pytest.importorskip("mcp.types")
+    from tests._mcp_sdk import SDK2
+
     blocks = [
         {"type": "text", "text": "caption", "annotations": {"audience": ["user"]}},
         {"type": "image", "data": "AA==", "mimeType": "image/png", "_meta": {"source": "camera"}},
@@ -32,7 +34,8 @@ def test_all_modalities_and_extensions_preserved_without_sdk_objects():
     )
     result = normalize_result(sdk, provenance={"server": "fixture", "tool": "mixed"})
     assert result["content"] == blocks
-    assert result["extensions"] == {"vendor": {"x": False}}
+    # SDK 1 models keep unknown vendor fields; SDK 2 models drop them before Synaptic sees them.
+    assert result["extensions"] == ({} if SDK2 else {"vendor": {"x": False}})
     assert result["metadata"] == {"trace": "abc"}
     assert extract_text(result) == "caption"
     assert legacy_result(result) == {"x": 1}

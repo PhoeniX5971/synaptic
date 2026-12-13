@@ -2,6 +2,8 @@
 
 ## Unreleased — integration qualification
 
+- Supports the next major of every SDK (openai 3, anthropic 2, google-genai 2, google-cloud-aiplatform 2, together 3, mcp 2) alongside the previous one; MCP client ported to work on SDK 1 and 2.
+- A finished session accepts a follow-up run without `reset()`.
 - Verified on CPython 3.14; CI adds 3.14 and non-gating macOS and Windows jobs; calls deprecated in 3.14 replaced.
 - MCP hub fixes from a production-readiness review: failed servers can be reloaded, backoff covers failed reconnects, a slow tool call no longer tears down the shared connection, concurrent callers share one reconnect, the tool list follows restarts and change notices, and startup errors are readable and free of URL credentials.
 - Agent fixes from a production-readiness review: shared `Model` handed back clean after each run, run outcome no longer read from the caller's active exception, final results scoped to their run, queued events never dropped, async failures before output leave history clean, duplicate tool names rejected.

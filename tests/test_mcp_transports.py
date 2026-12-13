@@ -42,10 +42,11 @@ def test_real_stdio_pagination_mixed_results_close_reconnect_and_eof():
                 await session.call_tool("protocol", {})
             assert caught.value.code == -32602
             assert caught.value.data == {"field": "x"}
-            assert session.protocol_version == "2025-11-25"
+            assert session.protocol_version in ("2025-11-25", "2026-07-28")
             await session.close()
-            with pytest.raises(ProcessLookupError):
-                os.kill(pid, 0)
+            if os.name != "nt":  # Signal 0 is a POSIX liveness probe; Windows has none.
+                with pytest.raises(ProcessLookupError):
+                    os.kill(pid, 0)
             await session.reconnect()
             await session.call_tool("die", {})
             async with asyncio.timeout(2):
@@ -83,17 +84,16 @@ def test_real_stdio_missing_executable_and_cancel_initialization():
 
 
 def test_real_loopback_http_headers_and_result_round_trip():
-    from mcp.server.fastmcp import FastMCP
+    from tests._mcp_sdk import http_app
     import uvicorn
 
     async def run():
-        server = FastMCP("http-fixture", stateless_http=True, json_response=True)
+        def register(server):
+            @server.tool()
+            async def echo(text: str) -> dict[str, str]:
+                return {"echo": text}
 
-        @server.tool()
-        async def echo(text: str) -> dict[str, str]:
-            return {"echo": text}
-
-        app = server.streamable_http_app()
+        app = http_app("http-fixture", register)
         seen = []
 
         async def checked_app(scope, receive, send):

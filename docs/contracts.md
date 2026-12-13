@@ -509,3 +509,7 @@ before out-of-context ones, which does not affect what is prunable.
   count and reported (`mcp.evict_failed`); it no longer blocks other servers.
 - `repr()` of server definitions omits `headers` and `env`. `remove_server` on an
   unknown name raises `ValueError`.
+- A run may start on a session in any state except `running`; `reset()` is no longer
+  required between runs. Unresolved tool exchanges still block continuation.
+- MCP: a server whose start failed no longer occupies a connection slot, and
+  overlapping `disconnect` calls keep the draining flag until the last one ends.

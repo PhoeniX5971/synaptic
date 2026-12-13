@@ -10,7 +10,10 @@ import os
 import sys
 from pathlib import Path
 
-from mcp.server.fastmcp import FastMCP
+try:
+    from mcp.server.fastmcp import FastMCP
+except ImportError:  # MCP SDK 2 renamed it
+    from mcp.server.mcpserver import MCPServer as FastMCP
 
 state = Path(sys.argv[1])
 with (state / "starts").open("a") as log:

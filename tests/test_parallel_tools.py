@@ -9,10 +9,13 @@ from synaptic import Agent, EventBus, ResponseMem, Tool, ToolCall, autotool
 from tests.test_execution_recovery import make_model
 
 
+NAP = 0.25  # long enough that overlap is unmistakable on a slow CI runner
+
+
 def napper(name, log, parallel=True, fail=False):
     async def nap():
         log.append(("start", name))
-        await asyncio.sleep(0.05)
+        await asyncio.sleep(NAP)
         if fail:
             raise LookupError(name)
         log.append(("end", name))
@@ -38,17 +41,17 @@ def test_marked_tools_overlap_and_keep_call_order():
     log, ended, bus = [], [], EventBus(errors="raise")
     bus.on("tool_end", lambda call, result: ended.append((call.id, result["latency_ms"])))
     memory, elapsed = run([napper(n, log) for n in "abc"], 3, bus)
-    assert elapsed < 0.12 and [kind for kind, _ in log[:3]] == ["start"] * 3
+    assert elapsed < 2.4 * NAP and [kind for kind, _ in log[:3]] == ["start"] * 3
     assert [r["call_id"] for r in memory.tool_results] == ["a", "b", "c"]
     assert [call_id for call_id, _ in ended] == ["a", "b", "c"]
-    assert all(40 <= ms < 100 for _, ms in ended)
+    assert all(0.8 * NAP * 1000 <= ms < 2.4 * NAP * 1000 for _, ms in ended)
 
 
 @pytest.mark.parametrize("limit, parallel", [(1, True), (3, False)])
 def test_sequential_without_limit_or_marker(limit, parallel):
     log = []
     _, elapsed = run([napper(n, log, parallel) for n in "ab"], limit)
-    assert elapsed >= 0.1 and log[1] == ("end", "a")
+    assert elapsed >= 1.9 * NAP and log[1] == ("end", "a")
 
 
 def test_concurrency_cap_and_unmarked_barrier():
