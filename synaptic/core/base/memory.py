@@ -59,6 +59,7 @@ class ResponseMem(Memory):
         reasoning_tokens: Optional[int] = None,
         cached_tokens: Optional[int] = None,
         cache_write_tokens: Optional[int] = None,
+        reasoning: str = "",
     ):
         super().__init__(message, created, role, content)
         self.tool_calls: List[ToolCall] = tool_calls or []
@@ -69,6 +70,8 @@ class ResponseMem(Memory):
         self.reasoning_tokens = reasoning_tokens
         # Parts of input_tokens read from / written to the provider's prompt cache.
         self.cached_tokens, self.cache_write_tokens = cached_tokens, cache_write_tokens
+        # Reasoning or thinking text the provider returned; never sent back as context.
+        self.reasoning = reasoning or ""
         self.extensions = dict(extensions or {})
         self.finish_reason = normalize_finish(finish_reason, self.extensions)
         # Model-call duration set by the runner; observational, not serialized.

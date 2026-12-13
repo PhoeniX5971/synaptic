@@ -110,7 +110,7 @@ class GeminiAdapter(GeminiStream, BaseModel):
         )
 
         created = datetime.now().astimezone(timezone.utc)
-        message = ""
+        message = reasoning = ""
         tool_calls: List[ToolCall] = []
 
         if response.candidates:
@@ -118,7 +118,9 @@ class GeminiAdapter(GeminiStream, BaseModel):
 
             if candidate.content and candidate.content.parts:
                 for part in candidate.content.parts:
-                    if part.text:
+                    if part.text and getattr(part, "thought", False):
+                        reasoning += part.text
+                    elif part.text:
                         message += part.text
                     if part.function_call:
                         call = part.function_call
@@ -133,6 +135,7 @@ class GeminiAdapter(GeminiStream, BaseModel):
             created=created,
             tool_calls=tool_calls,
             **_usage.gemini_fields(getattr(response, "usage_metadata", None)),
+            reasoning=reasoning,
             finish_reason=str(response.candidates[0].finish_reason)
             if response.candidates
             else None,

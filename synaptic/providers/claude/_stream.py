@@ -40,6 +40,7 @@ class ClaudeStream(BaseModel):
         active_tool_json: str = ""
         is_structured_output_block = False
         start_usage = output_tokens = None
+        reasoning = ""
         finish_reason = response_id = active_tool_id = None
 
         async with self.async_client.messages.stream(**params) as stream:
@@ -73,7 +74,10 @@ class ClaudeStream(BaseModel):
                     if delta is None:
                         continue
                     delta_type = getattr(delta, "type", None)
-                    if delta_type == "text_delta":
+                    if delta_type == "thinking_delta":
+                        reasoning += delta.thinking
+                        yield ResponseChunk(text="", reasoning=delta.thinking)
+                    elif delta_type == "text_delta":
                         accumulated_message += delta.text
                         yield ResponseChunk(text=delta.text, is_final=False, function_call=None)
                     elif delta_type == "input_json_delta":
@@ -108,6 +112,7 @@ class ClaudeStream(BaseModel):
             is_final=True,
             function_call=None,
             **_usage.claude_fields(start_usage, output_tokens),
+            reasoning=reasoning,
             finish_reason=finish_reason,
             extensions={"response_id": response_id},
         )

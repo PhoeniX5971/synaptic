@@ -281,3 +281,8 @@ first output. Agents do not retry unless given `retry=`.
 
 - New and opt-in: `Pause`, `agent.resume` / `aresume` / `astream_resume`,
   `ResponseMem.paused`, session state and outcome `paused`.
+
+## Reasoning text
+
+- New `reasoning` on responses and chunks and a `reasoning_delta` agent event.
+- Gemini: text from thought parts moved from `message` to `reasoning`.

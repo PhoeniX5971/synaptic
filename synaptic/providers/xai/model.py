@@ -35,6 +35,10 @@ def _make_xai_tool(t: Tool) -> chat_pb2.Tool:
 from ...core.capabilities import Capabilities
 
 
+def _text(value) -> str:
+    return value if isinstance(value, str) else ""
+
+
 class XAIAdapter(XAIRequest, BaseModel):
     capabilities = Capabilities(images=True, audio=False)
 
@@ -93,6 +97,7 @@ class XAIAdapter(XAIRequest, BaseModel):
             created=created,
             tool_calls=tool_calls,
             **_usage.xai_fields(usage or getattr(response, "usage", None)),
+            reasoning=_text(getattr(response, "reasoning_content", None)),
             finish_reason=str(getattr(response, "finish_reason", "")) or None,
             extensions={"response_id": getattr(response, "id", None)},
         )
@@ -131,6 +136,9 @@ class XAIAdapter(XAIRequest, BaseModel):
                     raise asyncio.CancelledError()
                 last_response = response
                 for choice in chunk.choices:
+                    thought = getattr(choice, "reasoning_content", None)
+                    if isinstance(thought, str) and thought:
+                        yield ResponseChunk(text="", reasoning=thought)
                     piece = choice.content
                     if piece:
                         accumulated += piece
@@ -150,6 +158,7 @@ class XAIAdapter(XAIRequest, BaseModel):
             is_final=True,
             function_call=None,
             **_usage.xai_fields(getattr(last_response, "usage", None)),
+            reasoning=_text(getattr(last_response, "reasoning_content", None)),
             finish_reason=str(getattr(last_response, "finish_reason", "")) or None,
             extensions={"response_id": getattr(last_response, "id", None)},
         )

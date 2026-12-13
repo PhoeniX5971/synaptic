@@ -13,6 +13,7 @@ ResponseChunk(
     input_tokens=0,
     output_tokens=0,
     reasoning_tokens=None,
+    reasoning="",
 )
 ```
 
@@ -61,6 +62,7 @@ Async handlers are supported by `aemit`, which `Agent.arun` uses.
 ## Agent Events
 
 - `text_delta`: streamed text from `Agent.astream` and `Agent.arun`.
+- `reasoning_delta`: streamed reasoning (thinking) text, when the provider returns it.
 - `tool_start`: before a tool runs.
 - `tool_end`: after a tool result or error. The observer's `result` copy carries
   `latency_ms`: executor time only, excluding policy and observer time (0 when denied).

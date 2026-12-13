@@ -132,6 +132,9 @@ class ClaudeAdapter(ClaudeStream, BaseModel):
         message = ""
         tool_calls: List[ToolCall] = []
 
+        reasoning = "".join(
+            getattr(block, "thinking", "") or "" for block in response.content if block.type == "thinking"
+        )
         for block in response.content:
             if block.type == "text":
                 message += block.text
@@ -148,6 +151,7 @@ class ClaudeAdapter(ClaudeStream, BaseModel):
             created=created,
             tool_calls=tool_calls,
             **_usage.claude_fields(getattr(response, "usage", None)),
+            reasoning=reasoning,
             finish_reason=getattr(response, "stop_reason", None),
             extensions={"response_id": getattr(response, "id", None)},
         )

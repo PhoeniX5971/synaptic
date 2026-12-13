@@ -107,6 +107,8 @@ events and the provider adapters are the established core.
 
 **Providers**
 
+- Claude extended thinking is surfaced as `reasoning`, but thinking blocks are not sent
+  back in later turns, which Anthropic requires when thinking is combined with tool use.
 - With Anthropic SDK 2, `temperature` is not sent to Claude: the SDK no longer accepts it.
 - Prompt caching is requested explicitly only for Claude; elsewhere it depends on the
   provider's automatic caching, which Synaptic reports but does not control.

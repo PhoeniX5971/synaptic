@@ -11,7 +11,7 @@ SECRET = re.compile(
 )
 # Content fields dropped when a journal is created with payloads=False.
 PAYLOAD = {
-    "prompt", "instructions", "context", "message", "text", "args", "result", "output",
+    "prompt", "instructions", "context", "message", "text", "args", "result", "output", "reasoning",
     "tool_calls", "session", "partial", "params",
 }
 

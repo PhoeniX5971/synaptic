@@ -54,6 +54,7 @@ def response(journal: Optional[Journal], call_id, memory, started, first=None, m
         "model_response",
         model_call_id=call_id,
         message=memory.message,
+        reasoning=memory.reasoning,
         tool_calls=list(memory.tool_calls),
         input_tokens=memory.input_tokens,
         output_tokens=memory.output_tokens,

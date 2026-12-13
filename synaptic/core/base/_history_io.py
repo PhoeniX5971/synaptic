@@ -31,6 +31,8 @@ def encode(memory):
         for name in ("reasoning_tokens", "cached_tokens", "cache_write_tokens"):
             if getattr(memory, name) is not None:  # Written only when known.
                 entry[name] = getattr(memory, name)
+        if memory.reasoning:
+            entry["reasoning"] = memory.reasoning
     return entry
 
 

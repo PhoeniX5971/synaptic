@@ -13,6 +13,7 @@ TOKEN_FIELDS = (
 class Completion:
     def __init__(self) -> None:
         self.text = ""
+        self.reasoning = ""
         self.tool_calls: list[Any] = []
         self.input_tokens: int | None = None
         self.output_tokens: int | None = None
@@ -23,11 +24,14 @@ class Completion:
         self.extensions: dict[str, Any] = {}
 
     def add(self, chunk) -> None:
+        reasoning = getattr(chunk, "reasoning", "") or ""
         if not chunk.is_final:
             self.text += chunk.text or ""
-        elif not self.text:
-            # Final text is a snapshot, not a delta. Support final-only adapters.
-            self.text = chunk.text or ""
+            self.reasoning += reasoning
+        else:
+            # Final text and reasoning are snapshots, not deltas. Support final-only adapters.
+            self.text = self.text or chunk.text or ""
+            self.reasoning = self.reasoning or reasoning
         if chunk.function_call and all(
             call.id != chunk.function_call.id for call in self.tool_calls
         ):
@@ -49,6 +53,7 @@ class Completion:
             reasoning_tokens=self.reasoning_tokens,
             cached_tokens=self.cached_tokens,
             cache_write_tokens=self.cache_write_tokens,
+            reasoning=self.reasoning,
             finish_reason=self.finish_reason,
             extensions=dict(self.extensions),
         )

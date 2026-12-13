@@ -62,6 +62,7 @@ class GeminiStream(BaseModel):
         accumulated_message = ""
         tool_calls: List[ToolCall] = []
         usage_metadata = None
+        reasoning = ""
         finish_reason = None
 
         sdk_contents: list[types.ContentUnionDict] = list(contents)
@@ -90,7 +91,10 @@ class GeminiStream(BaseModel):
                     continue
                 for part in candidate.content.parts:
                     text = getattr(part, "text", None)
-                    if text:
+                    if text and getattr(part, "thought", False):
+                        reasoning += text
+                        yield ResponseChunk(text="", reasoning=text)
+                    elif text:
                         accumulated_message += text
                         yield ResponseChunk(text=text, is_final=False, function_call=None)
                     fc = getattr(part, "function_call", None)
@@ -112,5 +116,6 @@ class GeminiStream(BaseModel):
             is_final=True,
             function_call=None,
             **_usage.gemini_fields(usage_metadata),
+            reasoning=reasoning,
             finish_reason=finish_reason,
         )

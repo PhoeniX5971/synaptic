@@ -24,12 +24,19 @@ def parse_calls(message):
     ]
 
 
+def reasoning_of(part) -> str:
+    """Reasoning text as OpenAI-compatible servers name it (`reasoning_content` or `reasoning`)."""
+    value = getattr(part, "reasoning_content", None) or getattr(part, "reasoning", None)
+    return value if isinstance(value, str) else ""
+
+
 def response_memory(response):
     choice = response.choices[0] if response.choices else None
     return ResponseMem(
         choice.message.content or "" if choice else "",
         datetime.now(timezone.utc),
         tool_calls=parse_calls(choice.message) if choice else [],
+        reasoning=reasoning_of(choice.message) if choice else "",
         **_usage.chat_fields(getattr(response, "usage", None)),
         finish_reason=getattr(choice, "finish_reason", None),
         extensions={"response_id": getattr(response, "id", None)},
@@ -38,7 +45,7 @@ def response_memory(response):
 
 async def assemble(source, abort=None):
     pending: dict[int, dict] = {}
-    text, usage, finish, response_id = "", None, None, None
+    text, usage, finish, response_id, reasoning = "", None, None, None, ""
     try:
         async for chunk in source:
             if abort and abort.is_set():
@@ -52,6 +59,10 @@ async def assemble(source, abort=None):
             choice = chunk.choices[0]
             finish = getattr(choice, "finish_reason", None) or finish
             delta = choice.delta
+            thought = reasoning_of(delta)
+            if thought:
+                reasoning += thought
+                yield ResponseChunk("", reasoning=thought)
             if delta.content:
                 text += delta.content
                 yield ResponseChunk(delta.content)
@@ -76,6 +87,7 @@ async def assemble(source, abort=None):
             text,
             is_final=True,
             finish_reason=finish,
+            reasoning=reasoning,
             **_usage.chat_fields(usage),
             extensions={"response_id": response_id},
         )

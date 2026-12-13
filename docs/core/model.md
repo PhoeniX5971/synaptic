@@ -93,6 +93,35 @@ Together, `extra_body={"stream_options": ...}`) to change that; your values win.
 The counts are saved with the reply in history; `reasoning_tokens` is written only when
 known.
 
+## Reasoning text
+
+When a provider returns the model's reasoning (also called thinking), Synaptic keeps it
+apart from the answer:
+
+```python
+res = model.invoke("Which option is safer?", thinking={"type": "enabled", "budget_tokens": 2000})
+print(res.reasoning)   # the model's reasoning text
+print(res.message)     # the answer only
+
+async for chunk in model.astream("..."):
+    if chunk.reasoning:
+        show_thinking(chunk.reasoning)
+```
+
+On an agent, subscribe with `agent.on("reasoning_delta", fn)`. Reasoning is stored with
+the reply and in the journal, and is never sent back to the provider as context.
+
+| Provider | Read from |
+| --- | --- |
+| OpenAI-compatible (OpenAI, DeepSeek, Universal OpenAI, Together) | `reasoning_content` or `reasoning` on the message and stream deltas |
+| Claude | `thinking` blocks and `thinking_delta` events |
+| Gemini | parts marked `thought` (previously these were mixed into the answer text) |
+| xAI | `reasoning_content` |
+| Vertex | not surfaced |
+
+Whether a model produces reasoning at all, and how to switch it on, is provider-specific;
+pass the provider's own option through as a keyword argument.
+
 ## Prompt caching
 
 Providers charge much less for input they have seen before. Synaptic reports cache use

@@ -601,3 +601,13 @@ before out-of-context ones, which does not affect what is prunable.
   then the loop continues with the next model call.
 - Continuation checks treat a paused response like any unresolved exchange.
 - A delegate that pauses raises `Pause` in its lead's delegation tool.
+
+## Reasoning text
+
+- `ResponseChunk.reasoning` carries a reasoning delta on non-final chunks and the full
+  text on the final chunk; `ResponseMem.reasoning` holds the full text. History writes it
+  only when non-empty; it is not part of provider context. `Agent` emits
+  `reasoning_delta`; the journal records it on `model_response` as a payload field.
+- Gemini parts with `thought=True` are reasoning, no longer answer text.
+- Claude thinking blocks are not replayed to the API; extended thinking combined with
+  tool use across turns may therefore be rejected by Anthropic.

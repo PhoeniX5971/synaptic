@@ -42,6 +42,7 @@ class ResponseChunk:
     reasoning_tokens: Optional[int] = None  # Part of output_tokens spent reasoning.
     cached_tokens: Optional[int] = None  # Part of input_tokens read from the prompt cache.
     cache_write_tokens: Optional[int] = None  # Part of input_tokens written to the cache.
+    reasoning: str = ""  # The model's reasoning text: a piece, or all of it on the final chunk.
 
     def __post_init__(self):
         self.extensions = dict(self.extensions)

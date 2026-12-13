@@ -126,6 +126,8 @@ class AgentStream(AgentControl):
                     final_seen = final_seen or bool(chunk.final)
                     if not chunk.is_final and chunk.text:
                         await self.events.aemit("text_delta", chunk.text)
+                    if not chunk.is_final and chunk.reasoning:
+                        await self.events.aemit("reasoning_delta", chunk.reasoning)
                     yield chunk
             except BaseException as error:
                 # Only a call that produced nothing may be repeated; output is never replayed.
