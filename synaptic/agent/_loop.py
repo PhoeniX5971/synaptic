@@ -4,7 +4,8 @@
 (`Agent.run`) and the streaming driver (`Agent.astream`; `Agent.arun` drains it).
 It yields ("model", role) and expects (response, final_seen) back, then yields
 ("tools", response) and expects the driver to have dispatched that response's calls.
-("emit", event, *args) asks the driver to deliver an event before the loop goes on.
+("emit", event, *args) asks the driver to deliver an event before the loop goes on,
+and ("turn",) to give each extension its turn-boundary hook.
 """
 
 from ..core._execution_state import check_cancelled
@@ -26,6 +27,8 @@ def turns(agent, prompt, role, images=None, audio=None, abort=None, resume=None)
         check_cancelled(abort)
         if resume is None:  # A waiting tool call is settled before anything is added.
             yield from steered(agent)
+            if agent.extensions:
+                yield ("turn",)
         agent._check_budget()
         agent._prepare_turn()
         if resume is not None:  # Pick up at the tool call that was waiting for a person.

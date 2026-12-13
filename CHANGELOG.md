@@ -2,6 +2,8 @@
 
 ## Unreleased — integration qualification
 
+- Compaction: `Compaction(summarizer, policy)` keeps a long conversation inside the context window by replacing older history with one structured summary; token-sized kept tail, safe cuts, folding, chunking, truncation fallback, events and records. Also usable without an agent through `Compactor`.
+- Extensions can act at each turn boundary with `before_turn` / `abefore_turn`.
 - `MCPHub.add_server` registers a server on a hub that is already in use.
 - Live tool progress: `progress(fraction, message, partial)` from inside any tool emits `tool_progress` at once; MCP progress notifications are forwarded.
 - Structured approvals: a permission callback can return `Approval` to give the model a denial reason or run the call with edited arguments; `approval_requested` / `approval_resolved` events.

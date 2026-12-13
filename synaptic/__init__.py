@@ -32,6 +32,7 @@ from .agent.session import BudgetExceeded
 from .core._execution_state import Pause
 from .agent import Approval, NotRunning
 from .core.progress import ProgressSink, progress
+from .compaction import Compaction, CompactionPolicy, CompactionRecord, Compactor, SummaryFormat
 
 
 def __getattr__(name):
@@ -91,6 +92,11 @@ __all__ = [
     "NotRunning",
     "Approval",
     "ProgressSink",
+    "Compaction",
+    "CompactionPolicy",
+    "CompactionRecord",
+    "Compactor",
+    "SummaryFormat",
     "progress",
     "MCPHub",
     "StdioMCPServer",

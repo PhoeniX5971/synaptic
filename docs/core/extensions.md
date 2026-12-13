@@ -159,6 +159,7 @@ class Notes(Extension):
     def tools(self): ...                  # tools to offer, read every turn
     def instructions(self): ...           # text appended to the instructions, every turn
     def context(self, entries): ...       # what this request sees; not stored in history
+    def before_turn(self): ...            # at each turn boundary; `abefore_turn` to await
     def before_finish(self, final=False): ...   # return a message to refuse finishing
 ```
 

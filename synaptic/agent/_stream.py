@@ -86,6 +86,9 @@ class AgentStream(AgentControl):
                     reply = holder[0]
                 elif step[0] == "emit":
                     reply = await self.events.aemit(*step[1:])
+                elif step[0] == "turn":
+                    for extension in self.extensions:
+                        reply = await extension.abefore_turn()
                 else:
                     try:
                         if step[0] == "resume":

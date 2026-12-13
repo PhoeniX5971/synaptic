@@ -92,6 +92,10 @@ async for chunk in model.astream("Write a haiku"):
 - `Ledger`: append-only record of runs with storage sink, fork, replay and compare.
 - Persistence: `synaptic.persist("runs.db")` records every model call, tool call, error,
   retry and token count to a store you choose; off unless enabled.
+- Compaction: `Compaction(summarizer, policy)` summarizes older history so long
+  conversations stay inside the context window; opt-in.
+- Run control: steer a running agent (`agent.steer`), structured approvals (`Approval`)
+  and live tool progress (`progress`).
 - Extensions: `FinalAnswer` (structured result that ends a run), `Todos` (plan with
   required items) and `Skills` (instructions and tools loaded on demand), or your own.
 - Agent control: task state, context compiler, model handoff, subagents, parallel tools,

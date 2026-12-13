@@ -70,6 +70,8 @@ Async handlers are supported by `aemit`, which `Agent.arun` uses.
   `call_id`, `name`, `fraction`, `message`, `partial`.
 - `tool_end`: after a tool result or error. The observer's `result` copy carries
   `latency_ms`: executor time only, excluding policy and observer time (0 when denied).
+- `compaction_start`, `compaction_end`, `compaction_failed`: see the
+  [compaction guide](compaction.md).
 - `steer_applied`: input given with `agent.steer` was added to the conversation; receives
   the number of messages.
 - `paused`: the run stopped to wait for a person; receives the pending call's details.

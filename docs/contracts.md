@@ -587,6 +587,42 @@ before out-of-context ones, which does not affect what is prunable.
   fresh retry allowance. `_start` returns to the primary model when fallbacks are set.
   A model already owned by the current run may be switched to.
 
+## Compaction
+
+- Opt-in. `Compactor.compact/acompact(history, focus=None, force=False)` mutates
+  `history.entries`: `[summary] + kept`, or with `kind="truncated"` `[earlier summary,
+  if any] + kept`. It returns `None`, changing nothing, when nothing can be covered or,
+  without `force`, when `policy.total(entries) < policy.trigger`.
+- A summary memory is a `UserMem` with `SummaryFormat.role`, message
+  `prefix\nopen\nsummary\nclose`, `created` of the last covered entry, at index 0; it is
+  recognised by type and prefix. An existing one is passed to the summarizer as
+  `previous`, not transcribed, and replaced. After a failed summary the existing object
+  is left in place unchanged.
+- Cut: the first kept index is the smallest whose tail fits `keep_tokens`, never past
+  the newest entry or the first unsettled `ResponseMem` (results missing, `incomplete`
+  or `paused`), then moved forward to a `UserMem` if at least half of `keep_tokens`
+  remains kept. Entries are never split, so calls stay with results and provider
+  reasoning state with its turn.
+- `policy.total`: `input_tokens + output_tokens` of the newest response that has them and
+  is not marked, plus that response's tool results and later entries by
+  `policy.count`; otherwise the sum of `policy.count`. Kept responses get
+  `extensions["usage_stale"] = True` at compaction, since their counts describe the
+  context before it.
+- Summarizer failure (an exception, or no text) never propagates; `CancelledError` and
+  other `BaseException`s do. A `Model` summarizer is called through `invoke`/`ainvoke`
+  with an empty history and empty instructions, restored afterwards; one that is
+  driving an agent run is refused.
+- `Compaction` (extension, state `Session.extensions["compaction"] = {"tokens_after",
+  "count"}`) compacts in `before_turn` when `total >= trigger` and `total >=
+  tokens_after + min_gain`, or when requested. It emits `compaction_start(info)` then
+  `compaction_end(record)` or `compaction_failed(record)`, writes a `compaction` ledger
+  and journal entry, and calls `on_record(record)`.
+- `CompactionRecord.id` is a hash of kind, covered count and summary: the same input
+  and summarizer output give the same record.
+- Extensions gain `before_turn()` and `abefore_turn()` (default: call `before_turn`),
+  run by the drivers at each turn boundary after steered input is applied, not while a
+  resumed tool call is being settled.
+
 ## Tool progress
 
 - `synaptic.progress(fraction=None, message=None, partial=None)` reports to the

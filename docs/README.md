@@ -15,7 +15,8 @@ new to the framework:
 10. [`core/extensions.md`](core/extensions.md)
 11. [`core/persistence.md`](core/persistence.md)
 12. [`core/mcp.md`](core/mcp.md)
-13. [`providers/index.md`](providers/index.md)
+13. [`core/compaction.md`](core/compaction.md)
+14. [`providers/index.md`](providers/index.md)
 
 Provider-specific notes:
 

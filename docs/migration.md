@@ -315,3 +315,11 @@ first output. Agents do not retry unless given `retry=`.
 
 - New: `MCPHub.add_server(server)`. A tool published for a server that was later
   removed now raises `RuntimeError` when called, also if the name was added again.
+
+## Compaction
+
+- New and opt-in: `Compaction`, `Compactor`, `CompactionPolicy`, `CompactionRecord`,
+  `SummaryFormat` (also under `synaptic.compaction`), the `compaction_*` events and the
+  `compaction` ledger/journal kind.
+- New extension hooks `before_turn` / `abefore_turn`; existing extensions are unaffected.
+- Responses kept across a compaction carry `extensions["usage_stale"]`.

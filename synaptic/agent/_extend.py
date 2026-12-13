@@ -34,6 +34,13 @@ class Extension:
         """Per-request view of the context; never stored in history."""
         return entries
 
+    def before_turn(self) -> None:
+        """Runs at every turn boundary, before the model call; may change history."""
+
+    async def abefore_turn(self) -> None:
+        """The same for `arun`/`astream`; override to await. Defaults to `before_turn`."""
+        self.before_turn()
+
     def before_finish(self, final: bool = False) -> Optional[str]:
         """Return a message to refuse finishing; `final` is True for a final-tool call."""
         return None
