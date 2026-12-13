@@ -127,7 +127,8 @@ def test_custom_extension_uses_every_hook(mode):
     agent.on("note_saved", events.append)
     result = asyncio.run(drive(agent, mode))
     assert result.message == "done" and events == ["a"]
-    assert model.instructions == "Base.\n\nNotes so far: a"
+    assert model.prompts[-1] == "Base.\n\nNotes so far: a"
+    assert model.instructions == "Base."  # handed back as found
     assert agent.session.history.entries[2].message == "Save one note first."
     sent = [m["content"] for m in history_messages(agent.session.history, "", {})]
     assert sent[-1] == "reminder" and all(m.message != "reminder" for m in agent.session.history.entries)

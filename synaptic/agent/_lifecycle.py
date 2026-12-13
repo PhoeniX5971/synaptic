@@ -1,0 +1,88 @@
+"""Run lifecycle: explicit outcomes, model hand-back and queued-event delivery."""
+
+import asyncio
+from datetime import datetime, timezone
+from typing import Optional
+
+from ..core.base import UserMem
+from ..core.base.content import media_content
+from ..logging import _bus
+from ._state import AgentState, media_refs
+from .session import BudgetExceeded
+
+
+def advance(loop, reply):
+    """Step the loop generator: (next step, None) or (None, final response)."""
+    try:
+        return loop.send(reply), None
+    except StopIteration as finished:
+        return None, finished.value
+
+
+class AgentLifecycle(AgentState):
+    _extension_names: set = set()
+
+    def _start(self) -> None:
+        if self.session.state != "idle":
+            raise RuntimeError(f"Session is {self.session.state!r}")
+        self._claim(self.model)
+        self.session.state = "running"
+        self.model.history = self.session.history
+        self.session.extensions.pop("final", None)  # A result belongs to the run that made it.
+        _bus.emit({"type": "agent.start", "session_id": self.session.id})
+        self._note("run_start")
+
+    def _finish(self, error: Optional[BaseException] = None) -> None:
+        """Record the outcome from the driver's own error, never from ambient exc_info."""
+        session = self.session
+        if error is None:
+            session.outcome, session.state = "completed", "done"
+        elif isinstance(error, (asyncio.CancelledError, GeneratorExit)):
+            session.outcome = session.state = "cancelled"
+        elif isinstance(error, BudgetExceeded):
+            session.outcome = session.state = "exhausted"
+        else:
+            session.outcome = session.state = "failed"
+        outcome = session.outcome
+        self._release(self.model)
+        _bus.emit({"type": "agent.end", "session_id": self.session.id})
+        self._note("run_end", outcome=outcome)
+
+    def _release(self, model) -> None:
+        """Hand the model back as found: its own instructions and no extension tools.
+
+        Otherwise the next Agent built on this Model would read this agent's composed
+        instructions as its base and inherit another session's extension text.
+        """
+        managed = bool(getattr(self, "extensions", ())) or getattr(self, "_owns_instructions", False)
+        if managed and not self._text_mode:
+            model.instructions = self._base_instructions
+        names = self._extension_names & self._managed_names
+        if names and hasattr(model, "unbind_tools"):
+            model.unbind_tools(*names)
+        self._managed_names = self._managed_names - names
+        model._agent_run = None
+
+    def _add_user(self, prompt: Optional[str], role: str, images=None, audio=None) -> None:
+        if prompt is not None or images or audio:
+            created = datetime.now().astimezone(timezone.utc)
+            self._note("input", prompt=prompt, role=role, **media_refs(images, audio))
+            self.session.history.add(
+                UserMem(
+                    message=prompt or "",
+                    role=role,
+                    created=created,
+                    content=media_content(images, audio),
+                )
+            )
+
+    def _flush(self) -> None:
+        """Deliver events queued by notify(); also runs when a tool batch failed."""
+        while self._outbox:
+            event, args = self._outbox.pop(0)
+            self.events.emit(event, *args)
+
+    async def _aflush(self) -> None:
+        while self._outbox:
+            event, args = self._outbox.pop(0)
+            await self.events.aemit(event, *args)

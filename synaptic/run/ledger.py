@@ -84,7 +84,8 @@ class Ledger:
         """Record an agent's runs; close the returned subscription to stop."""
 
         def note(kind, **data):
-            self.append(kind, session_id=agent.session.id, **data)
+            if agent.ledger is self:  # Another ledger attached later takes over.
+                self.append(kind, session_id=agent.session.id, **data)
 
         def model(memory):
             note(

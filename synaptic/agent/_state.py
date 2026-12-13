@@ -35,6 +35,8 @@ class AgentState:
     _dsl_parser: DSLParser | None
     max_turns: int
     _turn_tools: dict
+    _managed_names: set
+    _outbox: list
     max_parallel_tools: int = 1
     max_protocol_retries: int
 

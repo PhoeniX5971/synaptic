@@ -93,7 +93,7 @@ def test_placement_keeps_the_system_prompt_stable_by_default():
         agent.run("go")
         payload = history_messages(agent.session.history, "", {})
         stored = [m.message for m in agent.session.history.entries]
-        return model.instructions, payload[-1]["content"], stored
+        return model.prompts[-1], payload[-1]["content"], stored
 
     instructions, last, stored = sent("message")
     assert instructions == "Base." and "[x] r1 (required)" in last

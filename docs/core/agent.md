@@ -74,8 +74,11 @@ session = Session(metadata={"user_id": "u_123"})
 agent = Agent(model, session=session)
 ```
 
-The agent sets `session.state` to `running` during work and `done` afterward.
-It raises if the same session is already running.
+The agent sets `session.state` to `running` during work and to `done`, `failed`,
+`cancelled` or `exhausted` afterward. A session accepts a new run only when it is
+`idle`: call `session.reset()` before each follow-up run on the same session (a session
+restored with `Session.from_dict` is already idle). Starting a run on any other state
+raises.
 
 ## Events
 
@@ -161,7 +164,10 @@ lead = Agent(model, tools=[researcher.as_tool("research", "Research a topic in d
 ```
 
 The delegate runs its own loop with its own session and turn budget and returns its
-final message as the tool result. Cancelling the lead cancels the delegate. Give the
+final message as the tool result, or its structured result if it ended through a
+final-answer tool. If the delegate runs out of turns, the lead sees an ordinary tool
+failure; the lead's own budget is not reported as exhausted. A reused delegate keeps
+its session state between delegations, including todo items already marked done. Cancelling the lead cancels the delegate. Give the
 delegate its own `Model` instance. Reusing one agent keeps its memory between
 delegations and runs them one at a time; pass a factory for fresh, parallel delegates:
 

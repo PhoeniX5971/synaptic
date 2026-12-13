@@ -4,7 +4,7 @@ from typing import Any, List, Optional
 
 from ..core.base import Memory
 from ..core.tool import Tool
-from ._state import AgentState
+from ._lifecycle import AgentLifecycle
 
 
 class Extension:
@@ -43,12 +43,11 @@ class Extension:
         return self.agent.session.extensions.setdefault(self.name, {})
 
 
-class AgentExtensible(AgentState):
+class AgentExtensible(AgentLifecycle):
     extensions: tuple = ()
     pending_calls: tuple = ()  # Calls of the response currently being dispatched.
     _owns_instructions = False
     _final: Any = None
-    _outbox: list
 
     def add_tools(self, *tools: Tool) -> None:
         """Offer more tools from the next turn on."""
@@ -60,7 +59,7 @@ class AgentExtensible(AgentState):
             self._registry.unregister(name)
 
     def tool_names(self) -> set:
-        return set(self._registry.all()) | set(self._extension_tools())
+        return set(self._all_tools())
 
     @property
     def instructions(self) -> str:
@@ -76,14 +75,14 @@ class AgentExtensible(AgentState):
 
         `data` is the JSON-compatible form kept on the session; it defaults to `output`.
         """
-        self._final = (name, output)
-        self.session.extensions["final"] = {
-            "name": name,
-            "output": output if data is None else data,
-        }
+        self._final = (name, output, output if data is None else data)
 
     def notify(self, event: str, *args: Any) -> None:
-        """Queue an event from inside a tool; delivered on `events` after the tool batch."""
+        """Queue an event from inside a tool.
+
+        Delivered on `events` right after the current tool batch, even if the batch
+        failed; when called outside a run, at the start of the next run.
+        """
         self._outbox.append((event, args))
 
     def blockers(self, final: bool = False) -> List[str]:
@@ -92,7 +91,22 @@ class AgentExtensible(AgentState):
         return [message for message in found if message]
 
     def _extension_tools(self) -> dict:
-        return {tool.name: tool for ext in self.extensions for tool in ext.tools()}
+        tools: dict = {}
+        for extension in self.extensions:
+            for tool in extension.tools():
+                if tool.name in tools:
+                    raise ValueError(f"Tool name {tool.name!r} is offered by more than one extension")
+                tools[tool.name] = tool
+        return tools
+
+    def _all_tools(self) -> dict:
+        """Registry tools plus extension tools; a shared name is a configuration error."""
+        registered, offered = self._registry.all(), self._extension_tools()
+        clash = sorted(set(registered) & set(offered))
+        if clash:
+            raise ValueError(f"Tool names {clash} are both registered and offered by an extension")
+        self._extension_names = set(offered)
+        return {**registered, **offered}
 
     def _compose(self) -> str:
         parts = [self._base_instructions, *(ext.instructions() for ext in self.extensions)]
@@ -107,5 +121,6 @@ class AgentExtensible(AgentState):
         """Attach a tool-requested result to the response that ends the run."""
         if self._final is None:
             return False
-        memory.output_name, memory.output = self._final
+        memory.output_name, memory.output, data = self._final
+        self.session.extensions["final"] = {"name": memory.output_name, "output": data}
         return True

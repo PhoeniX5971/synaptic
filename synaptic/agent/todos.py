@@ -57,14 +57,18 @@ class Todos(Extension):
         declaration = {"name": name, "description": description, "parameters": parameters}
         return Tool(name, declaration, function, add_to_registry=False, metadata={"errors": "return"})
 
-    def attach(self, agent) -> None:
-        super().attach(agent)
-        for index, todo in enumerate(self._initial, 1):
-            self.add(todo, id=todo.id or f"r{index}", announce=False)
+    def _stored(self) -> list:
+        """This session's items, seeded on first use so a swapped session is gated too."""
+        state = self.state
+        if not state.get("seeded"):
+            state["seeded"] = True
+            for index, todo in enumerate(self._initial, 1):
+                self.add(todo, id=todo.id or f"r{index}", announce=False)
+        return state.setdefault("items", [])
 
     @property
     def items(self) -> List[Todo]:
-        return [Todo(**item) for item in self.state.get("items", [])]
+        return [Todo(**item) for item in self._stored()]
 
     def open_required(self) -> List[Todo]:
         return [item for item in self.items if item.required and item.status not in ("done", "skipped")]
@@ -72,6 +76,7 @@ class Todos(Extension):
     def add(self, todo: Todo, id: Optional[str] = None, announce: bool = True) -> Todo:
         """Add an item; an id already on the session is kept as it is (restored sessions)."""
         stored = self.state.setdefault("items", [])
+        self.state.setdefault("seeded", False)
         if id is None:
             self.state["next"] = number = self.state.get("next", 0) + 1
             id = f"t{number}"
@@ -116,7 +121,7 @@ class Todos(Extension):
         return f"Added as {self.add(Todo(text)).id}."
 
     def _update(self, id: str, status: str, note: str = "") -> str:
-        item = next((item for item in self.state.get("items", []) if item["id"] == id), None)
+        item = next((item for item in self._stored() if item["id"] == id), None)
         if item is None:
             raise ValueError(f"No todo item with id {id!r}.")
         if status == "skipped" and item["required"] and not item["skippable"]:

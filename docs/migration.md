@@ -216,3 +216,16 @@ first output. Agents do not retry unless given `retry=`.
   token counts without an `extra_body`.
 - OpenAI-family adapters no longer overwrite a caller's `stream_options`.
 - Saved histories may contain `reasoning_tokens`; load them with this version or later.
+
+## Agent-layer corrections
+
+- `model.instructions` and the model's bound tools no longer keep extension content
+  after a run. Code that read the composed prompt from `model.instructions` afterwards
+  should observe it during the run instead.
+- After a failed async run with no output, history no longer ends with an empty
+  incomplete response; there is nothing to reconcile in that case.
+- An agent with two tools of the same name (registry and extensions combined) now fails
+  at construction instead of silently preferring one.
+- `Session.extensions["final"]` is cleared at the start of each run.
+- A subagent that exhausts its turns raises `RuntimeError` in the lead, not
+  `BudgetExceeded`.

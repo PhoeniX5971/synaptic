@@ -49,8 +49,10 @@ def test_loading_changes_tools_and_instructions_on_the_next_turn(mode):
     assert result.message == "done" and events == ["figma"]
     assert agent.session.history.entries[2].tool_results[0]["result"] == "ok"
     assert {"draw", "final_figma"} <= agent.tool_names() and "read_clause" not in agent.tool_names()
-    assert model.instructions.startswith("Base.\n\nSkills you can load")
-    assert model.instructions.endswith("## Skill: figma\nUse frames.")
+    assert "Use frames." not in model.prompts[0]
+    assert model.prompts[-1].startswith("Base.\n\nSkills you can load")
+    assert model.prompts[-1].endswith("## Skill: figma\nUse frames.")
+    assert model.instructions == "Base."
 
 
 def test_real_model_binding_follows_loaded_skills():

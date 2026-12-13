@@ -5,6 +5,7 @@ from contextvars import ContextVar
 from typing import Any
 
 from ..core.tool import Tool
+from .session import BudgetExceeded
 
 _abort: ContextVar[Any] = ContextVar("synaptic_agent_abort", default=None)
 
@@ -34,11 +35,29 @@ def subagent(name: str, description: str, source: Any, *, sync: bool = False) ->
             agent.session.reset()
         return agent
 
-    async def delegate(task: str) -> str:
-        return (await pick().arun(task, abort=_abort.get())).message
+    def answer(agent, result) -> Any:
+        # A delegate that ended through a final tool has no text: return its result.
+        if result.output_name:
+            return agent.session.extensions["final"]["output"]
+        return result.message
 
-    def delegate_sync(task: str) -> str:
-        return pick().run(task, abort=_abort.get()).message
+    def exhausted(error) -> RuntimeError:
+        # The lead's own budget is intact; do not let it be reported as exhausted.
+        return RuntimeError(f"Delegate {name} did not finish: {error}")
+
+    async def delegate(task: str) -> Any:
+        agent = pick()
+        try:
+            return answer(agent, await agent.arun(task, abort=_abort.get()))
+        except BudgetExceeded as error:
+            raise exhausted(error) from error
+
+    def delegate_sync(task: str) -> Any:
+        agent = pick()
+        try:
+            return answer(agent, agent.run(task, abort=_abort.get()))
+        except BudgetExceeded as error:
+            raise exhausted(error) from error
 
     declaration = {
         "name": name,

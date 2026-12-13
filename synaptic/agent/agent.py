@@ -1,25 +1,19 @@
 from ._stream import AgentStream
-from datetime import datetime, timezone
-from typing import Callable, List, Optional
+from typing import Any, Callable, List, Optional
 
-from ..core.base import ResponseMem, UserMem
+from ..core.base import ResponseMem
 from ..core.model import Model
-from ..core.base.content import media_content
 from ..core.tool import Tool, ToolRegistry
-from ..logging import _bus
 from ..signal.collector import SignalMode, needs_text_mode
 from ..signal.dsl import DSLParser, build_dsl_instructions
 from . import _execution
 from ..core.invocation import LocalExecutor
 from .events import EventBus
-from .session import Session, BudgetExceeded
+from .session import Session
 from ..core._ownership import guarded
-from ..core._execution_state import check_cancelled
-import sys
-import asyncio
 
+from ._lifecycle import advance
 from ._loop import turns
-from ._state import media_refs
 
 Permission = Callable[[str, dict], bool]
 
@@ -82,6 +76,9 @@ class Agent(AgentStream, _execution.AgentExecution):
         self.extensions, self._outbox, self.retry = tuple(extensions or ()), [], retry
         for extension in self.extensions:
             extension.attach(self)
+        if self.extensions and self._text_mode:
+            raise ValueError("Extensions require native tool calling; signal mode is unsupported")
+        self._all_tools()  # Reject duplicate tool names at construction.
         if ledger is not None:
             ledger.attach(self)
 
@@ -96,7 +93,7 @@ class Agent(AgentStream, _execution.AgentExecution):
     def _prepare_turn(self):
         self._turn_hook()
         self.model.last_response = None
-        self._turn_tools = {**self._registry.all(), **self._extension_tools()}
+        self._turn_tools = self._all_tools()
         if not self._text_mode:
             if self.extensions or self._owns_instructions:
                 self.model.instructions = self._compose()
@@ -105,52 +102,6 @@ class Agent(AgentStream, _execution.AgentExecution):
                 self.model.bind_tools(list(self._turn_tools.values()), replace=True)
             self._managed_names = set(self._turn_tools)
 
-    def _start(self) -> None:
-        if self.session.state != "idle":
-            raise RuntimeError(f"Session is {self.session.state!r}")
-        self._claim(self.model)
-        self.session.state = "running"
-        self.model.history = self.session.history
-        _bus.emit({"type": "agent.start", "session_id": self.session.id})
-        self._note("run_start")
-
-    def _finish(self) -> None:
-        error = sys.exc_info()[1]
-        outcome = (
-            "cancelled"
-            if isinstance(error, (asyncio.CancelledError, GeneratorExit))
-            else "exhausted"
-            if isinstance(error, BudgetExceeded)
-            else "failed"
-            if error is not None
-            else "completed"
-        )
-        self.session.outcome = outcome
-        if outcome == "completed":
-            self.session.state = "done"
-        elif isinstance(error, (asyncio.CancelledError, GeneratorExit)):
-            self.session.state = "cancelled"
-        elif isinstance(error, BudgetExceeded):
-            self.session.state = "exhausted"
-        else:
-            self.session.state = "failed"
-        self.model._agent_run = None
-        _bus.emit({"type": "agent.end", "session_id": self.session.id})
-        self._note("run_end", outcome=outcome)
-
-    def _add_user(self, prompt: Optional[str], role: str, images=None, audio=None) -> None:
-        if prompt is not None or images or audio:
-            created = datetime.now().astimezone(timezone.utc)
-            self._note("input", prompt=prompt, role=role, **media_refs(images, audio))
-            self.session.history.add(
-                UserMem(
-                    message=prompt or "",
-                    role=role,
-                    created=created,
-                    content=media_content(images, audio),
-                )
-            )
-
     @guarded
     def run(
         self, prompt: Optional[str], role: str = "user", abort=None, **kwargs
@@ -158,25 +109,27 @@ class Agent(AgentStream, _execution.AgentExecution):
         """Synchronous driver: real non-streaming model calls and inline tool effects."""
         self._start()
         loop = turns(self, prompt, role, kwargs.pop("images", None), kwargs.pop("audio", None), abort)
+        failure: Optional[BaseException] = None
         try:
-            step, reply = next(loop), None
-            while True:
+            self._flush()
+            step, result = advance(loop, None)
+            while step:
                 if step[0] == "model":
-                    reply = self._invoke(step[1], abort, kwargs), True
+                    reply: Any = (self._invoke(step[1], abort, kwargs), True)
                 else:
-                    self._tool_results(step[1].tool_calls, step[1], abort)
+                    try:
+                        self._tool_results(step[1].tool_calls, step[1], abort)
+                    finally:
+                        self._flush()
                     reply = None
-                    while self._outbox:
-                        event, args = self._outbox.pop(0)
-                        self.events.emit(event, *args)
-                step = loop.send(reply)
-        except StopIteration as finished:
-            if finished.value.output_name:
-                self.events.emit("final", finished.value.output_name, finished.value.output)
-            return finished.value
-        except BaseException:
+                step, result = advance(loop, reply)
+            if result.output_name:
+                self.events.emit("final", result.output_name, result.output)
+            return result
+        except BaseException as error:
+            failure = error
             self._retain_generation_error()
             raise
         finally:
             loop.close()
-            self._finish()
+            self._finish(failure)

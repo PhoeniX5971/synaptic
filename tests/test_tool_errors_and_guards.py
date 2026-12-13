@@ -13,7 +13,7 @@ from tests.test_execution_recovery import make_model, make_tool
 def scripted(tools, *responses):
     """A model that answers each call with the next scripted tool calls or text."""
     model, queue = make_model(tools, []), list(responses)
-    model.seen = []
+    model.seen, model.prompts = [], []  # per-call kwargs, and the instructions in force
 
     def following():
         return queue.pop(0) if queue else "done"
@@ -23,6 +23,7 @@ def scripted(tools, *responses):
 
     async def stream(**kwargs):
         model.seen.append(kwargs)
+        model.prompts.append(model.instructions)
         item = following()
         if isinstance(item, str):
             yield ResponseChunk(item)
@@ -32,7 +33,11 @@ def scripted(tools, *responses):
                 yield ResponseChunk("", function_call=call)
             yield ResponseChunk("", is_final=True)
 
-    model.llm.invoke = lambda **kwargs: memory(following())
+    def invoke(**kwargs):
+        model.prompts.append(model.instructions)
+        return memory(following())
+
+    model.llm.invoke = invoke
     model.llm.astream = stream
     return model
 

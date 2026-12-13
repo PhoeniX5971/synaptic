@@ -17,7 +17,6 @@ PROTOCOL_REPROMPT = (
 def turns(agent, prompt, role, images=None, audio=None, abort=None):
     agent._add_user(prompt, role, images, audio)
     retries, agent._final = 0, None
-    agent._outbox.clear()
     for _ in range(agent.max_turns):
         check_cancelled(abort)
         agent._prepare_turn()

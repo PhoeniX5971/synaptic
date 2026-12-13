@@ -189,3 +189,25 @@ def test_streams_request_usage_and_respect_caller_extra_body():
     assert caller == {"seed_tag": "a", "stream_options": {"include_usage": False}}
     assert partial == {"stream_options": {"continuous_usage_stats": True}}
     assert (final.input_tokens, final.output_tokens) == (12, 3)
+
+
+def test_a_replacement_client_is_closed_even_if_it_reuses_a_freed_id():
+    """Closed clients are tracked by identity, not by id(), which Python reuses."""
+
+    class Client:
+        def __init__(self):
+            self.closed = 0
+
+        async def close(self):
+            self.closed += 1
+
+    async def run():
+        instance = adapter(lambda request: httpx.Response(500))
+        await instance.aclose()
+        for _ in range(50):  # with id()-tracking, a reused address skipped the close
+            instance.async_client = Client()
+            await instance.aclose()
+            assert instance.async_client.closed == 1
+            instance.async_client = None
+
+    asyncio.run(run())

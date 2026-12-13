@@ -2,6 +2,7 @@
 
 ## Unreleased — integration qualification
 
+- Agent fixes from a production-readiness review: shared `Model` handed back clean after each run, run outcome no longer read from the caller's active exception, final results scoped to their run, queued events never dropped, async failures before output leave history clean, duplicate tool names rejected.
 - Measured SDK versions moved to the newest releases inside the supported ranges (openai 2.54, anthropic 0.125, google-genai 1.75, google-cloud-aiplatform 1.165, together 2.42, xai-sdk 1.21, pydantic 2.14, httpx 0.29).
 - CI workflow no longer uses the `runner` context in job-level `env`, which made GitHub reject the file.
 - Token counts are consistent across providers: `reasoning_tokens` added, `output_tokens` always includes reasoning, and Together streams report usage by default.

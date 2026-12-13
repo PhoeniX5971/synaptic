@@ -165,18 +165,18 @@ class AgentExecution(AgentState):
                 done = [(c, o) for c, o in zip(batch, outcomes) if not isinstance(o, BaseException)]
                 for call, (result, ms, status) in done:
                     state.record(call, result, ms, status)
-                for outcome in outcomes:
-                    if isinstance(outcome, BaseException):
-                        raise outcome
+                failed = next((o for o in outcomes if isinstance(o, BaseException)), None)
                 for call, (result, ms, _) in done:
                     await self.events.aemit(
                         "tool_end", copy.deepcopy(call), _observed(result, ms)
                     )
-                    state.check()
                     if self.signals:
                         await self.signals.aemit("ToolCallResult", _signal(call, result, ms))
                     self._log_tool(call, result, ms)
-                    state.check()
+                    if failed is None:
+                        state.check()
+                if failed is not None:  # Raised only after siblings that ran were reported.
+                    raise failed
         return mem.tool_results
 
     def _log_tool(self, call, result, latency_ms):

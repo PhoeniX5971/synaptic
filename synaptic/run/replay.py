@@ -11,6 +11,8 @@ def inputs(ledger: Ledger) -> list[dict[str, Any]]:
     for entry in ledger.entries:
         if entry["kind"] == "run_start":
             runs.append({"prompt": None, "role": "user", "open": True})
+        elif entry["kind"] == "model" and runs:
+            runs[-1].pop("open", None)  # Later inputs are refusals or re-prompts, not the prompt.
         elif entry["kind"] == "input" and runs and runs[-1].pop("open", False):
             media = {key: entry[key] for key in ("images", "audio") if key in entry}
             runs[-1].update(prompt=entry["prompt"], role=entry["role"], **media)

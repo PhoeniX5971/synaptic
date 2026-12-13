@@ -48,7 +48,8 @@ result.output_name   # "final_answer"
 - The result is also saved as `session.extensions["final"]`, fires a `final` event
   (`name, output`), and with `astream` arrives as one extra last chunk whose
   `extensions` hold `output` and `output_name`.
-- The session stays valid afterwards, so follow-up runs on it work.
+- The session stays valid afterwards, so follow-up runs on it work. The saved result
+  is cleared when the next run on that session starts, so it never outlives its run.
 
 Any tool can end a run the same way by calling `agent.finish(output)`.
 
@@ -137,7 +138,9 @@ async def show_result(html: str) -> str:
 ```
 
 A synchronous tool cannot await. Use `agent.notify("show_result", html)` instead: the
-event is queued and delivered right after the current batch of tool calls. Events from
+event is queued and delivered right after the current batch of tool calls, even if
+another call in that batch failed. Called outside a run, it is delivered when the next
+run starts. Events from
 parallel tool calls interleave, so put your own identifier in the payload if the
 receiver must tell them apart. A failing handler follows the bus's error policy
 (a warning by default) and does not break the run.
@@ -158,3 +161,14 @@ class Notes(Extension):
 session (`Session.to_dict()` / `from_dict()`). When `before_finish` returns a message
 the run continues with that message shown to the model, within the normal `max_turns`
 budget. One extension instance belongs to one agent.
+
+## Rules that are enforced
+
+- Tool names must be unique across the agent's own tools and all extensions; a clash
+  raises `ValueError` when the agent is built (or, for a skill, when it is loaded).
+- Extensions with text/signal mode raise `ValueError` when the agent is built.
+- After every run the agent hands the `Model` back as it found it: the model's own
+  instructions, and none of the extensions' tools. It is safe to keep one long-lived
+  `Model` and build a new `Agent` per request, one request at a time.
+- A context function set directly on `session.history.compiler` keeps working: the
+  extensions' additions are applied after it.

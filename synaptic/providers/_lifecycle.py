@@ -15,7 +15,12 @@ class AdapterLifecycle:
             if scheduler:
                 scheduler.close()
         if not hasattr(self, "_closed_clients"):
-            self._closed_clients = set()
+            # The objects themselves, compared by identity. Remembering id() alone is
+            # unsafe: a freed client's id can be reused by its replacement.
+            self._closed_clients = []
+
+    def _is_closed(self, client) -> bool:
+        return any(client is closed for closed in self._closed_clients)
 
     def close(self):
         self._dispose_subscription()
@@ -26,11 +31,11 @@ class AdapterLifecycle:
             if (
                 close
                 and not inspect.iscoroutinefunction(close)
-                and id(client) not in self._closed_clients
+                and not self._is_closed(client)
             ):
                 try:
                     require_sync(close(), "Use aclose for asynchronous client cleanup")
-                    self._closed_clients.add(id(client))
+                    self._closed_clients.append(client)
                 except Exception as error:
                     errors.append(error)
         if errors:
@@ -43,12 +48,12 @@ class AdapterLifecycle:
         clients.append(getattr(getattr(self, "client", None), "aio", None))
         for client in clients:
             close = getattr(client, "aclose", None) or getattr(client, "close", None)
-            if close and id(client) not in self._closed_clients:
+            if close and not self._is_closed(client):
                 try:
                     result = close()
                     if inspect.isawaitable(result):
                         await result
-                    self._closed_clients.add(id(client))
+                    self._closed_clients.append(client)
                 except Exception as error:
                     errors.append(error)
         try:

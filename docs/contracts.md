@@ -324,8 +324,8 @@ is meant to be used, and correlation travels only in the provider's own call-ID 
 - `Agent.as_tool` / `subagent` wrap an agent or factory as a Tool taking `task: str` and
   returning the final message. Factory delegates are marked parallel-safe; single-agent
   delegates are not. Delegate failures and budget exhaustion surface as tool failures.
-  Parent cancellation propagates through task cancellation; a parent `abort` event is
-  not passed to the delegate.
+  Parent cancellation propagates through task cancellation, and the parent's `abort`
+  event is passed to the delegate (see the later section on run guards).
 
 ## Bounded evidence archives
 
@@ -454,3 +454,28 @@ before out-of-context ones, which does not affect what is prunable.
   is not None. Readers older than this change reject entries that contain it.
 - Ledger `model` entries, `summary()`, `TurnComplete` signals and model diagnostic events
   include `reasoning_tokens`.
+
+## Corrections from the production-readiness review
+
+- Run outcome comes from the driver's own exception, not `sys.exc_info()`: a run started
+  inside an `except` block that completes is `completed`. Closing `astream` after the
+  result chunk of a final-tool run is also `completed`.
+- `_release` restores `model.instructions` to the agent's base and unbinds extension
+  tools at the end of every run and when handing off away from a model.
+- `Session.extensions["final"]` is removed at run start and written only when the run
+  ends through `agent.finish`; a failed batch that called `finish` leaves none.
+- `arun`/`astream` no longer add an empty incomplete response when a model call fails
+  before any chunk, matching `run`; the session stays resumable.
+- `notify` events are flushed after every tool batch including failed ones, and at run
+  start for events queued while idle; they are no longer discarded.
+- In a parallel batch, `tool_end`, signals and logs are emitted for calls that completed
+  before the first failure is raised.
+- Extension context projection chains a consumer-set `History.compiler` and is undone
+  when another agent runs on the same history.
+- Duplicate tool names across registry and extensions raise `ValueError`; extensions
+  with signal mode raise `ValueError`.
+- A delegate's `BudgetExceeded` is re-raised to the lead as `RuntimeError`; a delegate
+  that ended through a final tool returns that result's JSON form.
+- Replay takes a run's prompt only from an `input` entry recorded before its first
+  `model` entry; a ledger records only while it is the agent's attached ledger.
+- `Todos` seeds its constructor items per session on first use.

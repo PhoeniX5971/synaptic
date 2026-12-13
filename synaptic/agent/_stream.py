@@ -13,6 +13,7 @@ from ..core.base import ResponseChunk, ResponseMem
 from ..signal.collector import collect as _signal_collect
 from ..signal.dsl import build_dsl_instructions
 from ._control import AgentControl
+from ._lifecycle import advance
 from ._loop import turns
 
 
@@ -22,35 +23,46 @@ class AgentStream(AgentControl):
         self, prompt: Optional[str], role: str = "user", abort=None, **kwargs
     ) -> AsyncIterator[ResponseChunk]:
         self._start()
-        drive = self._drive(prompt, role, abort, [], kwargs)
+        done: list = []
+        failure: Optional[BaseException] = None
+        drive = self._drive(prompt, role, abort, done, kwargs)
         try:
             async for chunk in drive:
                 yield chunk
+        except BaseException as error:
+            # A consumer that stops reading once the result exists has a completed run.
+            failure = None if isinstance(error, GeneratorExit) and done else error
+            raise
         finally:
             try:
                 await drive.aclose()  # An early consumer close must reach the provider stream.
             finally:
-                self._finish()
+                self._finish(failure)
 
     @guarded
     async def arun(
         self, prompt: Optional[str], role: str = "user", abort=None, **kwargs
     ) -> ResponseMem:
         self._start()
+        failure: Optional[BaseException] = None
         try:
             done: list = []
             async for _ in self._drive(prompt, role, abort, done, kwargs):
                 pass
             return done[0]
+        except BaseException as error:
+            failure = error
+            raise
         finally:
-            self._finish()
+            self._finish(failure)
 
     async def _drive(self, prompt, role, abort, done, kwargs):
         """Step the loop, streaming each model call and awaiting each tool batch."""
         loop = turns(self, prompt, role, kwargs.pop("images", None), kwargs.pop("audio", None), abort)
         try:
-            step, reply = next(loop), None
-            while True:
+            await self._aflush()
+            step, result = advance(loop, None)
+            while step:
                 if step[0] == "model":
                     holder: list = []
                     model_step = self._model_step(step[1], abort, holder, kwargs)
@@ -61,14 +73,13 @@ class AgentStream(AgentControl):
                         await model_step.aclose()
                     reply = holder[0]
                 else:
-                    await self._atool_results(step[1].tool_calls, step[1], abort)
+                    try:
+                        await self._atool_results(step[1].tool_calls, step[1], abort)
+                    finally:
+                        await self._aflush()
                     reply = None
-                    while self._outbox:
-                        event, args = self._outbox.pop(0)
-                        await self.events.aemit(event, *args)
-                step = loop.send(reply)
-        except StopIteration as finished:
-            done.append(result := finished.value)
+                step, result = advance(loop, reply)
+            done.append(result)
             if result.output_name:
                 await self.events.aemit("final", result.output_name, result.output)
                 extra = {"output_name": result.output_name, "output": result.output}
@@ -104,9 +115,10 @@ class AgentStream(AgentControl):
                 # Only a call that produced nothing may be repeated; output is never replayed.
                 pause = self._retry_pause(error, emitted, attempt, started)
                 if pause is None:
-                    partial = completion.memory(created)
-                    ExecutionState(partial, abort).interrupt(error)
-                    self.session.history.add(partial)
+                    if emitted:  # Nothing arrived: leave history clean, as run() does.
+                        partial = completion.memory(created)
+                        ExecutionState(partial, abort).interrupt(error)
+                        self.session.history.add(partial)
                     raise
             finally:
                 close = getattr(source, "aclose", None)

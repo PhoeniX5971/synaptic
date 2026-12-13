@@ -17,7 +17,6 @@ class AgentControl(AgentExtensible):
     context: Optional[ContextCompiler] = None
     _signal_mode: SignalMode = SignalMode.NONE
     _handoff: Any = None
-    _managed_names: set
 
     @property
     def task(self) -> Dict[str, Any]:
@@ -43,18 +42,32 @@ class AgentControl(AgentExtensible):
         target, self._handoff = self._handoff, None
         if target is not None and target is not self.model:
             self._switch(target)
-        if self.context is not None or self.extensions:
-            compiler, session = self.context, self.session
-            session.history.compiler = lambda mems: self._project(
-                compiler(mems, session.task) if compiler else mems
-            )
+        history = self.session.history
+        installed: Any = history.compiler
+        owner = getattr(installed, "agent", None)
+        if owner is not None and owner is not self:
+            # Another agent's projection was left on this history: put back what it replaced.
+            history.compiler = installed = installed.prior
+            owner = None
+        if (self.context is not None or self.extensions) and owner is None:
+            compiler, session, prior = self.context, self.session, installed
+
+            def projected(mems):
+                if compiler is not None:
+                    mems = compiler(mems, session.task)
+                elif prior is not None:  # A compiler the consumer set on the history.
+                    mems = prior(mems)
+                return self._project(mems)
+
+            projected.agent, projected.prior = self, prior  # type: ignore[attr-defined]
+            history.compiler = projected
 
     def _switch(self, target) -> None:
         if getattr(target, "_operation_owner", None) is not None:
             raise RuntimeError("Cannot hand off to an active Model")
         self._claim(target)
         previous, tools = self.model, list(self._registry.all().values())
-        previous._agent_run = None
+        self._release(previous)
         if not self._text_mode and hasattr(previous, "unbind_tools"):
             previous.unbind_tools(*self._managed_names)
         self._managed_names = set()
