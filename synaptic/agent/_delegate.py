@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 
+from ..core._execution_state import Pause
 from ..core.tool import Tool
 from .session import BudgetExceeded
 
@@ -37,6 +38,8 @@ def subagent(name: str, description: str, source: Any, *, sync: bool = False) ->
 
     def answer(agent, result) -> Any:
         # A delegate that ended through a final tool has no text: return its result.
+        if result.paused:  # The delegate is waiting for a person: so is its lead.
+            raise Pause(result.paused["prompt"], delegate=name, **result.paused["data"])
         if result.output_name:
             return agent.session.extensions["final"]["output"]
         return result.message

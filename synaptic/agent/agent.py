@@ -12,7 +12,9 @@ from .events import EventBus
 from .session import Session
 from ..core._ownership import guarded
 
+from ..core._execution_state import Pause
 from ._lifecycle import advance
+from ._pause import settle
 from ._loop import turns
 
 Permission = Callable[[str, dict], bool]
@@ -116,7 +118,8 @@ class Agent(AgentStream, _execution.AgentExecution):
     ) -> ResponseMem:
         """Synchronous driver: real non-streaming model calls and inline tool effects."""
         self._start()
-        loop = turns(self, prompt, role, kwargs.pop("images", None), kwargs.pop("audio", None), abort)
+        media = kwargs.pop("images", None), kwargs.pop("audio", None)
+        loop = turns(self, prompt, role, *media, abort, kwargs.pop("_resume", None))
         failure: Optional[BaseException] = None
         try:
             self._flush()
@@ -126,7 +129,11 @@ class Agent(AgentStream, _execution.AgentExecution):
                     reply: Any = (self._invoke(step[1], abort, kwargs), True)
                 else:
                     try:
-                        self._tool_results(step[1].tool_calls, step[1], abort)
+                        if step[0] == "resume":
+                            calls = settle(self, step[1], *step[2])
+                            self._tool_results(calls, step[1], abort, announce=False)
+                        else:
+                            self._tool_results(step[1].tool_calls, step[1], abort)
                     finally:
                         self._flush()
                     reply = None
@@ -134,6 +141,11 @@ class Agent(AgentStream, _execution.AgentExecution):
             if result.output_name:
                 self.events.emit("final", result.output_name, result.output)
             return result
+        except Pause as pause:
+            failure = pause
+            waiting = self._paused()
+            self.events.emit("paused", waiting.paused)
+            return waiting
         except BaseException as error:
             failure = error
             self._retain_generation_error()

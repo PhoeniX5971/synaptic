@@ -2,6 +2,7 @@
 
 ## Unreleased — integration qualification
 
+- Pause for a person and resume later: raise `Pause` from a tool or permission check, then `agent.resume(value, approve=)`, in the same process or after restoring the session.
 - Cost accounting (`Price`, `Prices`, `Journal(prices=)`), run budgets (`Budget`, `agent.spent`) and automatic fallback models (`Agent(fallbacks=)`).
 - Prompt caching for every provider: `Model(prompt_cache=)` requests it where needed (Claude cache points, OpenAI cache key, xAI conversation ID) and `cached_tokens` / `cache_write_tokens` are reported everywhere.
 - Fixed: the Claude adapter failed on every call with Anthropic SDK 2, which removed `temperature`.

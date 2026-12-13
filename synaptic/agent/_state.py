@@ -127,5 +127,5 @@ class AgentState:
     def _add_user(self, prompt, role, images=None, audio=None) -> None:
         raise NotImplementedError
 
-    async def _atool_results(self, calls, memory=None, abort=None):
+    async def _atool_results(self, calls, memory=None, abort=None, announce=True):
         raise NotImplementedError

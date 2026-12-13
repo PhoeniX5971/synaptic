@@ -9,6 +9,8 @@ from ..core.base import UserMem
 from ..core.base.content import media_content
 from ..journal import _journal
 from ..logging import _bus
+from ..core._execution_state import Pause
+from ._pause import paused_memory
 from ._state import AgentState, media_refs
 from .session import BudgetExceeded
 
@@ -61,6 +63,8 @@ class AgentLifecycle(AgentState):
         session = self.session
         if error is None:
             session.outcome, session.state = "completed", "done"
+        elif isinstance(error, Pause):
+            session.outcome = session.state = "paused"
         elif isinstance(error, (asyncio.CancelledError, GeneratorExit)):
             session.outcome = session.state = "cancelled"
         elif isinstance(error, BudgetExceeded):
@@ -70,7 +74,8 @@ class AgentLifecycle(AgentState):
         outcome = session.outcome
         self._release(self.model)
         _bus.emit({"type": "agent.end", "session_id": self.session.id})
-        detail = {} if error is None else {"error": type(error).__name__, "detail": str(error)}
+        failed = error is not None and not isinstance(error, Pause)
+        detail = {"error": type(error).__name__, "detail": str(error)} if failed else {}
         self.spent["seconds"] = round(time.monotonic() - self._started, 3)
         self._note("run_end", outcome=outcome, spent=dict(self.spent), **detail)
         journal = _journal.current(self)
@@ -138,6 +143,12 @@ class AgentLifecycle(AgentState):
         self._note("fallback", error=type(error).__name__, detail=str(error),
                    source=getattr(source, "model", None), target=getattr(target, "model", None))
         return True
+
+    def _paused(self):
+        """The response waiting on a person, recorded in the ledger and journal."""
+        memory = paused_memory(self)
+        self._note("paused", **(memory.paused or {}))
+        return memory
 
     def _flush(self) -> None:
         """Deliver events queued by notify(); also runs when a tool batch failed."""

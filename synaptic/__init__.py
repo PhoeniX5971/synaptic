@@ -29,6 +29,7 @@ from .journal import Journal, JournalError, persist
 from .pricing import Price, Prices
 from .agent.budget import Budget
 from .agent.session import BudgetExceeded
+from .core._execution_state import Pause
 
 
 def __getattr__(name):
@@ -84,6 +85,7 @@ __all__ = [
     "Prices",
     "Budget",
     "BudgetExceeded",
+    "Pause",
     "MCPHub",
     "StdioMCPServer",
     "HttpMCPServer",

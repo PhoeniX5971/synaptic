@@ -81,6 +81,9 @@ events and the provider adapters are the established core.
 
 **Agent control**
 
+- Pausing needs sequential dispatch to be exact: in a parallel batch the sibling calls
+  finish first. A paused subagent's own session stays paused; only its lead is resumed.
+
 - A context compiler's output is checked only for shape (non-empty, memory objects, complete
   tool exchanges); it can still produce an ordering a provider rejects.
 - Model handoff applies at turn boundaries and cannot cross signal modes.

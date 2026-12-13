@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from typing import AsyncIterator, Optional
 
 from ..core._completion import Completion
-from ..core._execution_state import ExecutionState
+from ..core._execution_state import ExecutionState, Pause
 from ..core._ownership import guarded
 from ..core._runner import astream as model_stream
 from ..core.base import ResponseChunk, ResponseMem
@@ -14,6 +14,7 @@ from ..signal.collector import collect as _signal_collect
 from ..signal.dsl import build_dsl_instructions
 from ._control import AgentControl
 from ._lifecycle import advance
+from ._pause import settle
 from ._loop import turns
 
 
@@ -29,6 +30,11 @@ class AgentStream(AgentControl):
         try:
             async for chunk in drive:
                 yield chunk
+        except Pause as pause:
+            failure = pause
+            waiting = self._paused()
+            await self.events.aemit("paused", waiting.paused)
+            yield ResponseChunk("", is_final=True, extensions={"paused": waiting.paused})
         except BaseException as error:
             # A consumer that stops reading once the result exists has a completed run.
             failure = None if isinstance(error, GeneratorExit) and done else error
@@ -50,6 +56,11 @@ class AgentStream(AgentControl):
             async for _ in self._drive(prompt, role, abort, done, kwargs):
                 pass
             return done[0]
+        except Pause as pause:
+            failure = pause
+            waiting = self._paused()
+            await self.events.aemit("paused", waiting.paused)
+            return waiting
         except BaseException as error:
             failure = error
             raise
@@ -58,7 +69,8 @@ class AgentStream(AgentControl):
 
     async def _drive(self, prompt, role, abort, done, kwargs):
         """Step the loop, streaming each model call and awaiting each tool batch."""
-        loop = turns(self, prompt, role, kwargs.pop("images", None), kwargs.pop("audio", None), abort)
+        media = kwargs.pop("images", None), kwargs.pop("audio", None)
+        loop = turns(self, prompt, role, *media, abort, kwargs.pop("_resume", None))
         try:
             await self._aflush()
             step, result = advance(loop, None)
@@ -74,7 +86,11 @@ class AgentStream(AgentControl):
                     reply = holder[0]
                 else:
                     try:
-                        await self._atool_results(step[1].tool_calls, step[1], abort)
+                        if step[0] == "resume":
+                            calls = settle(self, step[1], *step[2])
+                            await self._atool_results(calls, step[1], abort, announce=False)
+                        else:
+                            await self._atool_results(step[1].tool_calls, step[1], abort)
                     finally:
                         await self._aflush()
                     reply = None

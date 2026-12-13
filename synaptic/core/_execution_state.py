@@ -15,6 +15,20 @@ def check_cancelled(abort=None):
         raise asyncio.CancelledError()
 
 
+class Pause(BaseException):
+    """Raise from a tool or a permission callback to stop the run and wait for a person.
+
+    The run ends cleanly as `paused` with the pending call saved; `agent.resume(...)`
+    supplies the answer later, in this process or another. It derives from
+    BaseException, like cancellation, so ordinary `except Exception` handlers and
+    returned-tool-error handling do not swallow it.
+    """
+
+    def __init__(self, prompt: str = "", **data):
+        super().__init__(prompt)
+        self.prompt, self.data = prompt, data
+
+
 class ExecutionState:
     """One response's dispatch journal. Interrupted responses require reconciliation."""
 
@@ -59,6 +73,18 @@ class ExecutionState:
         with self._lock:
             self._interrupted = True
             self.calls = self.memory.tool_outcomes
+            if isinstance(error, Pause):
+                # The call that asked to wait: the one running, else the next not yet begun.
+                order = [call.id for call in self.memory.tool_calls]
+                waiting = [i for i in order if self.calls[i]["status"] == "started"] or [
+                    i for i in order if self.calls[i]["status"] == "not_started"
+                ]
+                if waiting:
+                    self.calls[waiting[0]]["status"] = "paused"
+                    name = self.calls[waiting[0]].get("name")
+                    self.memory.extensions["paused"] = {
+                        "call_id": waiting[0], "name": name, "prompt": error.prompt, "data": error.data,
+                    }
             for outcome in self.calls.values():
                 if outcome["status"] == "started":
                     outcome["status"] = "uncertain"

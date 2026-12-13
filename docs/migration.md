@@ -276,3 +276,8 @@ first output. Agents do not retry unless given `retry=`.
   `Journal(prices=)`, `agent.spent`. `BudgetExceeded` is exported from `synaptic`.
 - Ledger and journal `run_end` entries gain `spent`; journal `model_response` entries
   gain `model` and `cost`.
+
+## Pause and resume
+
+- New and opt-in: `Pause`, `agent.resume` / `aresume` / `astream_resume`,
+  `ResponseMem.paused`, session state and outcome `paused`.

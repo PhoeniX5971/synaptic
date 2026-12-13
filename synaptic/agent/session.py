@@ -13,7 +13,9 @@ class Session:
     id: str = field(default_factory=lambda: uuid4().hex)
     history: History = field(default_factory=History)
     metadata: Dict[str, Any] = field(default_factory=dict)
-    state: Literal["idle", "running", "done", "failed", "cancelled", "exhausted"] = "idle"
+    state: Literal[
+        "idle", "running", "done", "failed", "cancelled", "exhausted", "paused"
+    ] = "idle"
 
     outcome: str | None = None
     # Canonical task facts, kept apart from the conversation. JSON-compatible values.

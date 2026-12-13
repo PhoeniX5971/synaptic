@@ -28,6 +28,16 @@ class AgentControl(AgentExtensible):
         """This agent as a delegation tool for another agent."""
         return subagent(name, description, self, sync=sync)
 
+    def resume(self, value: Any = None, *, approve: Optional[bool] = None, **kwargs):
+        """Continue a paused run: `value` answers the waiting tool call; `approve` decides it."""
+        return self.run(None, _resume=(value, approve), **kwargs)  # type: ignore[attr-defined]
+
+    async def aresume(self, value: Any = None, *, approve: Optional[bool] = None, **kwargs):
+        return await self.arun(None, _resume=(value, approve), **kwargs)  # type: ignore[attr-defined]
+
+    def astream_resume(self, value: Any = None, *, approve: Optional[bool] = None, **kwargs):
+        return self.astream(None, _resume=(value, approve), **kwargs)  # type: ignore[attr-defined]
+
     def handoff(self, model) -> None:
         """Continue on another model from the next turn boundary, same session and tools.
 

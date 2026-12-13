@@ -583,3 +583,21 @@ before out-of-context ones, which does not affect what is prunable.
   agent switches with the handoff mechanism, rebinds tools and repeats the call with a
   fresh retry allowance. `_start` returns to the primary model when fallbacks are set.
   A model already owned by the current run may be switched to.
+
+## Pause and resume
+
+- `Pause(prompt, **data)` derives from `BaseException`. Raised from an executor or a
+  permission callback, it interrupts the batch; `ExecutionState.interrupt` marks the
+  running call, or else the first call not yet started, `paused` and stores
+  `extensions["paused"] = {"call_id", "name", "prompt", "data"}` on the response, which
+  stays `incomplete`. Other running calls become `uncertain` as on any interruption.
+- Drivers convert `Pause` into a normal return (or a final chunk for `astream`) with
+  session outcome and state `paused`, a `paused` event and ledger/journal entry, and a
+  session snapshot.
+- `resume(value, approve=)` re-enters the loop at a `resume` step: `settle` records the
+  receipt (`result`, or `error` for `approve=False`) in call order, or for
+  `approve=True` returns the call to `not_started` and exempts that call ID from policy;
+  the remaining not-started calls are dispatched without re-announcing the response,
+  then the loop continues with the next model call.
+- Continuation checks treat a paused response like any unresolved exchange.
+- A delegate that pauses raises `Pause` in its lead's delegation tool.

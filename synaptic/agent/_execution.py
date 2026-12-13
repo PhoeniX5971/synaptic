@@ -28,6 +28,8 @@ def prepare(agent, call):
 
 
 def permitted(agent, invocation):
+    if invocation.call_id in getattr(agent, "_approved", ()):
+        return True  # A reviewer approved exactly this call when resuming.
     policy = agent.permission
     if policy is None:
         if getattr(agent, "policy_required", False):
@@ -139,11 +141,13 @@ def _signal(call, result, ms):
 
 
 class AgentExecution(AgentState):
-    def _tool_results(self, calls: List[ToolCall], memory=None, abort=None) -> List[Any]:
+    def _tool_results(
+        self, calls: List[ToolCall], memory=None, abort=None, announce=True
+    ) -> List[Any]:
         mem = memory if memory is not None else ResponseMem("", None, tool_calls=calls)
         with abort_scope(abort), ExecutionState(mem, abort) as state:
             state.check()
-            if memory is not None:
+            if memory is not None and announce:
                 self.events.emit("step_end", mem)
                 state.check()
             for call in calls:
@@ -157,11 +161,13 @@ class AgentExecution(AgentState):
                 state.check()
         return mem.tool_results
 
-    async def _atool_results(self, calls: List[ToolCall], memory=None, abort=None) -> List[Any]:
+    async def _atool_results(
+        self, calls: List[ToolCall], memory=None, abort=None, announce=True
+    ) -> List[Any]:
         mem = memory if memory is not None else ResponseMem("", None, tool_calls=calls)
         with abort_scope(abort), ExecutionState(mem, abort) as state:
             state.check()
-            if memory is not None:
+            if memory is not None and announce:
                 await self.events.aemit("step_end", mem)
                 state.check()
             for batch in batches(self, calls):

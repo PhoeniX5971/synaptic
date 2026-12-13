@@ -248,3 +248,53 @@ tools and task carry over, exactly as with `handoff`. A `fallback` event
   is wrong, and another model would fail the same way.
 - Every run starts on the primary model again, so one failed call per run is the cost of
   a long outage. Use `agent.handoff(model)` to move for good.
+
+## Waiting for a person
+
+A tool or a permission check can stop the run until someone answers, then the run
+continues exactly where it stopped. The answer can come seconds or days later, from the
+same process or another.
+
+```python
+from synaptic import Pause
+
+def permission(name, args):
+    if name == "send_payment":
+        raise Pause("Approve this payment?", amount=args["amount"])
+    return True
+
+agent = Agent(model, tools=tools, permission=permission)
+res = agent.run("Pay the invoice")
+if res.paused:                       # {"call_id", "name", "prompt", "data"}
+    show_to_reviewer(res.paused)
+    ...
+    res = agent.resume(approve=True)         # run the tool now
+    # or agent.resume("over the limit", approve=False)   # refuse; the model is told why
+```
+
+A tool can also ask for input itself; the answer becomes that tool's result:
+
+```python
+def ask_user(question: str) -> str:
+    raise Pause(question)
+
+res = agent.run("Book the trip")
+res = agent.resume("Window seat, please")    # returned to the model as ask_user's result
+```
+
+- A paused run ends cleanly with `session.outcome == "paused"`. Tool calls that already
+  finished keep their results; calls of the same response that had not started run when
+  you resume.
+- While a session is paused, nothing else can run on it until it is resumed.
+- Use `aresume` for async agents and `astream_resume` to stream the continuation. With
+  `astream`, a pause arrives as a final chunk whose `extensions["paused"]` holds the
+  details. A `paused` event fires as well.
+- To resume in another process, save the session (`session.to_dict()` or the journal),
+  restore it, build the agent with the same tools and call `resume`:
+
+  ```python
+  session = journal.session(session_id)
+  Agent(model, tools=tools, session=session).resume(approve=True)
+  ```
+- `approve=True` on a pause raised by a tool runs that tool again; answer those with a
+  value instead. If a subagent pauses, its lead pauses, and the answer goes to the lead.

@@ -78,6 +78,11 @@ class ResponseMem(Memory):
         self.output_name: Optional[str] = None
 
     @property
+    def paused(self) -> Optional[dict]:
+        """The tool call this response is waiting on a person for, or None."""
+        return self.extensions.get("paused")
+
+    @property
     def tool_outcomes(self) -> dict:
         return copy.deepcopy(self.extensions.get("execution", {}).get("calls", {}))
 
