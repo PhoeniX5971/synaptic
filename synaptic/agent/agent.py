@@ -39,6 +39,7 @@ class Agent(AgentStream, _execution.AgentExecution):
         tool_errors: str = "raise",
         extensions=None,
         retry=None,
+        journal=None,
     ) -> None:
         if getattr(model, "_operation_owner", None) is not None:
             raise RuntimeError("Cannot attach an Agent to an active Model")
@@ -74,6 +75,7 @@ class Agent(AgentStream, _execution.AgentExecution):
             raise ValueError("tool_errors must be raise or return")
         self.context, self.tool_errors = context, tool_errors
         self.extensions, self._outbox, self.retry = tuple(extensions or ()), [], retry
+        self.journal = journal
         for extension in self.extensions:
             extension.attach(self)
         if self.extensions and self._text_mode:

@@ -2,6 +2,7 @@
 
 ## Unreleased — integration qualification
 
+- Opt-in persistence: `synaptic.persist(path_or_store)` journals every model request, response, error, retry, tool call and result, token counts and timings for any provider, with JSON-lines and SQLite stores, redaction, strict mode and session resume.
 - CI passes on Linux (CPython 3.11 to 3.14), macOS and Windows.
 - Supports the next major of every SDK (openai 3, anthropic 2, google-genai 2, google-cloud-aiplatform 2, together 3, mcp 2) alongside the previous one; MCP client ported to work on SDK 1 and 2.
 - A finished session accepts a follow-up run without `reset()`.

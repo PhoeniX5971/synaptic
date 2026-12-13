@@ -5,6 +5,7 @@ import warnings
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
+from typing import Callable, Optional
 
 from ._privacy import prepare
 
@@ -102,8 +103,14 @@ def unsubscribe(fn):
     current().unsubscribe(fn)
 
 
+# Set by synaptic.journal: receives MCP events for the persistent journal.
+mirror: Optional[Callable[[dict], None]] = None
+
+
 def emit(event):
     current().emit(event)
+    if mirror is not None and str(event.get("type", "")).startswith("mcp."):
+        mirror(event)
 
 
 def active():

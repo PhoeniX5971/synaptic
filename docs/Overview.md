@@ -20,6 +20,10 @@ be bound directly to a model or scoped through a registry.
 
 `Ledger` records what a run did, in order, for inspection, storage and replay.
 
+The journal (`synaptic.persist(...)`) is opt-in persistence: a complete, durable record
+of every model call, tool call, error, retry and token count, for any provider, from
+which a session can also be resumed.
+
 `Session` carries the conversation plus `task`, a dict for facts about the work that
 should not depend on the conversation; it serializes for saving and resuming.
 
@@ -62,6 +66,7 @@ from synaptic import (
   results, required steps and on-demand capabilities.
 - Use `Agent(retry=RetryPolicy(...))` to repeat model calls that fail before any output.
 - Use `Ledger` to record, store, fork or replay runs.
+- Use `synaptic.persist(path)` to keep a complete record of everything and resume from it.
 - Use `agent.task` for facts about the work, `Agent(context=...)` to choose what the
   model sees, `agent.handoff(model)` to switch models mid-run, and `agent.as_tool(...)`
   to delegate to another agent.

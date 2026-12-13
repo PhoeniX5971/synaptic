@@ -10,6 +10,8 @@ from synaptic import Model, Provider, History, ResponseMem, ResponseChunk, Agent
 from synaptic import ToolCallResult, set_ensure_ascii, Ledger, Session, Tool, subagent
 from synaptic import FinalAnswer, Skill, Skills, Todo, Todos
 from synaptic.run import RetryPolicy
+from synaptic import Journal, persist
+from synaptic.journal import MemoryStore
 
 history = History(size=20)
 model = Model(Provider.OPENAI, "fixture", history=history, autorun=False, enforce_schema=True)
@@ -36,6 +38,12 @@ extended.finish({"done": True})
 assert_type(extended.blockers(), list[str])
 assert_type(extended.instructions, str)
 assert_type(History.from_exchanges([("q", "a")], room=2), History)
+journal = Journal(MemoryStore(), strict=True, chunks=True)
+assert_type(journal.entries(kind="tool_call"), list[dict[str, Any]])
+assert_type(journal.usage(), dict[str, Any])
+assert_type(persist(journal), Journal | None)
+persist(None)
+Agent(model, journal=journal)
 assert_type(controlled.task, dict[str, Any])
 assert_type(controlled.as_tool("worker", "Work"), Tool)
 assert_type(subagent("worker", "Work", controlled), Tool)
@@ -79,6 +87,8 @@ INVALID = [
     'Skill("only-a-name")',
     'agent.add_tools(42)',
     'History.from_exchanges([], room="some")',
+    'Journal(MemoryStore(), strict="very")',
+    'Journal(MemoryStore()).record()',
     'model.invoke("hello").latency_ms + 1',
 ]
 
@@ -89,7 +99,7 @@ def check_types(python: Path, directory: Path) -> None:
     valid = directory / "valid_consumer.py"
     valid.write_text(VALID)
     invalid = directory / "invalid_consumer.py"
-    prefix = 'from synaptic import Model, Provider, History, ContentBlock, Agent, set_ensure_ascii, Ledger, Session\nmodel = Model(Provider.OPENAI, "fixture")\nagent = Agent(model)\nasync def invalid() -> None:\n'
+    prefix = 'from synaptic import Model, Provider, History, ContentBlock, Agent, set_ensure_ascii, Ledger, Session, Journal\nfrom synaptic.journal import MemoryStore\nmodel = Model(Provider.OPENAI, "fixture")\nagent = Agent(model)\nasync def invalid() -> None:\n'
     invalid.write_text(prefix + "".join("    " + line + "\n" for line in INVALID))
     env = {**os.environ, "MYPYPATH": "", "PYTHONPATH": ""}
     command = [
@@ -115,7 +125,8 @@ def check_types(python: Path, directory: Path) -> None:
         for line in negative.stdout.splitlines()
         if line.split(":", 1)[0] in (str(invalid), invalid.name) and ": error:" in line
     }
-    expected = set(range(5, 5 + len(INVALID)))
+    first = prefix.count("\n") + 1  # invalid lines start right after the prefix
+    expected = set(range(first, first + len(INVALID)))
     if negative.returncode != 1 or errors != expected:
         raise AssertionError(
             f"Expected errors on {expected}, got {errors}:\n{negative.stdout}{negative.stderr}"

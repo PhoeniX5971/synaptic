@@ -7,8 +7,13 @@ from functools import wraps
 from contextlib import nullcontext
 
 from ._retry_policy import RetryPolicy
+from ..journal._journal import record
 from ..core._attempt import attempt as generation_attempt
 from ..core._ownership import guarded
+
+
+def _retried(attempt, error, pause) -> None:
+    record("retry", attempt=attempt + 1, error=type(error).__name__, detail=str(error), pause=pause)
 
 
 def retry(max_retries=3, delay=0.5, exceptions=(Exception,), **options):
@@ -35,6 +40,7 @@ def retry(max_retries=3, delay=0.5, exceptions=(Exception,), **options):
                             )
                             if pause is None:
                                 raise
+                            _retried(attempt, error, pause)
                             await asyncio.sleep(pause)
 
             return async_wrapper
@@ -51,6 +57,7 @@ def retry(max_retries=3, delay=0.5, exceptions=(Exception,), **options):
                     )
                     if pause is None:
                         raise
+                    _retried(attempt, error, pause)
                     time.sleep(pause)
 
         return wrapper
@@ -142,6 +149,7 @@ class Retry:
                     pause = p.pause(attempt, error, p.deadline - (time.monotonic() - start))
                     if pause is None:
                         raise
+                    _retried(attempt, error, pause)
                     await asyncio.sleep(pause)
                 finally:
                     close = getattr(source, "aclose", None)

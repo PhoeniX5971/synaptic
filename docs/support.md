@@ -48,8 +48,8 @@ Package version ranges are not a support claim.
 
 Introduced together and not yet exercised by production consumers or live providers:
 the run ledger and replay, model handoff, subagents, context compilers, task state,
-parallel tool dispatch, returned tool errors, and the extension seam with final
-answers, todos and skills. They are tested, but treat their
+parallel tool dispatch, returned tool errors, the extension seam with final
+answers, todos and skills, and the journal. They are tested, but treat their
 interfaces as subject to change until they have real use. Model, tools, history,
 events and the provider adapters are the established core.
 
@@ -69,7 +69,10 @@ events and the provider adapters are the established core.
 
 **State and storage**
 
-- Synaptic stores nothing. Saving a `Session`, `History` or `Ledger` is your application's job.
+- Synaptic stores nothing unless you turn on the journal with `synaptic.persist(...)`.
+  Journal writes are synchronous and unbounded in size; retention, rotation and backups
+  of the store are yours. A lenient journal (the default) can miss an entry if a write
+  fails; use `strict=True` when that is unacceptable.
 - `History(archive_limit=...)` bounds resolved evidence; unresolved exchanges are always kept.
 - Context budgets bound the history window, not total request tokens.
 - `ResponseMem.latency_ms` and history compilers are not serialized.

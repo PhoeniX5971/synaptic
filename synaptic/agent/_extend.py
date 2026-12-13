@@ -123,4 +123,5 @@ class AgentExtensible(AgentLifecycle):
             return False
         memory.output_name, memory.output, data = self._final
         self.session.extensions["final"] = {"name": memory.output_name, "output": data}
+        self._note("final", name=memory.output_name, output=data)
         return True

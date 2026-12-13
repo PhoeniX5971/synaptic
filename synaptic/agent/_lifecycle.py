@@ -6,6 +6,7 @@ from typing import Optional
 
 from ..core.base import UserMem
 from ..core.base.content import media_content
+from ..journal import _journal
 from ..logging import _bus
 from ._state import AgentState, media_refs
 from .session import BudgetExceeded
@@ -21,6 +22,7 @@ def advance(loop, reply):
 
 class AgentLifecycle(AgentState):
     _extension_names: set = set()
+    _model_journal = None
 
     def _start(self) -> None:
         if self.session.state == "running":
@@ -46,7 +48,11 @@ class AgentLifecycle(AgentState):
         outcome = session.outcome
         self._release(self.model)
         _bus.emit({"type": "agent.end", "session_id": self.session.id})
-        self._note("run_end", outcome=outcome)
+        detail = {} if error is None else {"error": type(error).__name__, "detail": str(error)}
+        self._note("run_end", outcome=outcome, **detail)
+        journal = _journal.current(self)
+        if journal is not None and journal.snapshots:
+            journal.record("session_snapshot", session=self.session.to_dict())
 
     def _release(self, model) -> None:
         """Hand the model back as found: its own instructions and no extension tools.
@@ -62,6 +68,8 @@ class AgentLifecycle(AgentState):
             model.unbind_tools(*names)
         self._managed_names = self._managed_names - names
         model._agent_run = None
+        if self.journal is not None:
+            model.journal = self._model_journal
 
     def _add_user(self, prompt: Optional[str], role: str, images=None, audio=None) -> None:
         if prompt is not None or images or audio:
@@ -80,9 +88,11 @@ class AgentLifecycle(AgentState):
         """Deliver events queued by notify(); also runs when a tool batch failed."""
         while self._outbox:
             event, args = self._outbox.pop(0)
+            _journal.record("event", self, name=event, args=list(args))
             self.events.emit(event, *args)
 
     async def _aflush(self) -> None:
         while self._outbox:
             event, args = self._outbox.pop(0)
+            _journal.record("event", self, name=event, args=list(args))
             await self.events.aemit(event, *args)

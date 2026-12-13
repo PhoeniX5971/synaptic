@@ -2,10 +2,16 @@
 
 import time
 
+from ..journal._journal import record
+
 from .tool import ToolCall
 from .invocation import LocalExecutor
 from .base.memory import ResponseMem
 from ._execution_state import ExecutionState, admit
+
+
+def _describe(error) -> str:
+    return f"{type(error).__name__}: {error}"
 
 
 def _prepare(tools, blacklist, call, state):
@@ -32,13 +38,18 @@ def run_tools_sync(tools, blacklist, tool_calls, executor=None, memory=None, abo
                     result["error"] = "Tool not registered or blacklisted"
                 else:
                     admit(executor, invocation)
+                    record("tool_call", call_id=call.id, name=call.name, args=call.args)
                     start = time.monotonic()
                     result["result"] = executor.execute(invocation)
                     ms = int((time.monotonic() - start) * 1000)
             except Exception as error:
+                record("tool_error", call_id=call.id, name=call.name, error=_describe(error))
                 if not legacy:
                     raise
                 result["error"] = str(error)
+            else:
+                kind = "tool_result" if "result" in result else "tool_error"
+                record(kind, **{**result, "latency_ms": ms})
             state.record(call, result, ms)
             state.check()
     return (
@@ -62,13 +73,18 @@ async def run_tools_async(tools, blacklist, tool_calls, executor=None, memory=No
                     result["error"] = "Tool not registered or blacklisted"
                 else:
                     admit(executor, invocation)
+                    record("tool_call", call_id=call.id, name=call.name, args=call.args)
                     start = time.monotonic()
                     result["result"] = await executor.aexecute(invocation)
                     ms = int((time.monotonic() - start) * 1000)
             except Exception as error:
+                record("tool_error", call_id=call.id, name=call.name, error=_describe(error))
                 if not legacy:
                     raise
                 result["error"] = str(error)
+            else:
+                kind = "tool_result" if "result" in result else "tool_error"
+                record(kind, **{**result, "latency_ms": ms})
             state.record(call, result, ms)
             state.check()
     return (

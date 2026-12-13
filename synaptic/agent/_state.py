@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
+from ..journal import _journal
 from ..logging import _bus
 from .events import EventBus
 from .session import Session
@@ -51,7 +52,7 @@ class AgentState:
             return None
         pause = policy.pause(attempt, error, policy.deadline - (time.monotonic() - started))
         if pause is not None:
-            detail = {"attempt": attempt + 1, "error": type(error).__name__}
+            detail = {"attempt": attempt + 1, "error": type(error).__name__, "pause": pause}
             _bus.emit({"type": "agent.retry", "session_id": self.session.id, **detail})
             self._note("retry", **detail)
         return pause
@@ -77,10 +78,31 @@ class AgentState:
         if owner is not None and owner is not self:
             raise RuntimeError("Model is driving another agent run; give each agent its own Model")
         model._agent_run = self
+        if self.journal is not None:  # Model calls of this run go to the agent's journal.
+            self._model_journal = getattr(model, "journal", None)
+            model.journal = self.journal
+
+    journal = None  # Optional Journal for this agent; otherwise the scoped or process one.
 
     def _note(self, kind: str, **data) -> None:
+        """Lifecycle facts go to the ledger, if attached, and to the journal, if on."""
         if self.ledger is not None:
             self.ledger.append(kind, session_id=self.session.id, **data)
+        _journal.record(kind, self, **data)
+
+    def _log_tool(self, call, result, latency_ms) -> None:
+        _bus.emit(
+            {
+                "type": "agent.tool",
+                "session_id": self.session.id,
+                "name": call.name,
+                "args": call.args,
+                "result": result,
+                "latency_ms": latency_ms,
+            }
+        )
+        kind = "tool_result" if "result" in result else "tool_error"
+        _journal.record(kind, self, **{**result, "latency_ms": latency_ms})
 
     def _retain_generation_error(self):
         partial = getattr(self.model, "last_response", None)

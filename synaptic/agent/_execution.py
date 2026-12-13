@@ -7,6 +7,7 @@ from typing import Any, List
 
 from ..core._awaitables import require_sync
 from ..logging import _bus
+from ..journal._journal import record as _record
 from ..core.invocation import LocalExecutor
 from ..core._execution_state import ExecutionState, admit, check_cancelled
 from ..core.base import ResponseMem
@@ -76,6 +77,7 @@ def _timed(agent, call, state=None, abort=None):
         return {"name": call.name, "call_id": call.id, "error": "Permission denied"}, 0, "denied"
     executor = getattr(agent, "executor", LocalExecutor())
     admit(executor, invocation)
+    _record("tool_call", agent, call_id=call.id, name=call.name, args=call.args)  # before it runs
     start = time.monotonic()
     try:
         with _bus.current().scope(call_id=invocation.call_id):
@@ -84,6 +86,7 @@ def _timed(agent, call, state=None, abort=None):
         receipt, returned = _failed(agent, call, error)
         if returned:
             return receipt, _ms(start), "failed"
+        _record("tool_error", agent, **receipt, latency_ms=_ms(start))
         agent.events.emit("tool_error", copy.deepcopy(call), _observed(receipt, _ms(start)))
         raise
     receipt = {"name": invocation.name, "call_id": invocation.call_id, "result": value}
@@ -115,6 +118,7 @@ async def _atimed(agent, call, state=None, abort=None):
         return {"name": call.name, "call_id": call.id, "error": "Permission denied"}, 0, "denied"
     executor = getattr(agent, "executor", LocalExecutor())
     admit(executor, invocation)
+    _record("tool_call", agent, call_id=call.id, name=call.name, args=call.args)
     start = time.monotonic()
     try:
         with _bus.current().scope(call_id=invocation.call_id):
@@ -123,6 +127,7 @@ async def _atimed(agent, call, state=None, abort=None):
         receipt, returned = _failed(agent, call, error)
         if returned:
             return receipt, _ms(start), "failed"
+        _record("tool_error", agent, **receipt, latency_ms=_ms(start))
         await agent.events.aemit("tool_error", copy.deepcopy(call), _observed(receipt, _ms(start)))
         raise
     receipt = {"name": invocation.name, "call_id": invocation.call_id, "result": value}
@@ -178,15 +183,3 @@ class AgentExecution(AgentState):
                 if failed is not None:  # Raised only after siblings that ran were reported.
                     raise failed
         return mem.tool_results
-
-    def _log_tool(self, call, result, latency_ms):
-        _bus.emit(
-            {
-                "type": "agent.tool",
-                "session_id": self.session.id,
-                "name": call.name,
-                "args": call.args,
-                "result": result,
-                "latency_ms": latency_ms,
-            }
-        )

@@ -46,8 +46,9 @@ class Model(ModelAPI, ModelBindings):
         executor=None,
         legacy_registry: bool = False,
         enforce_schema: Optional[bool] = None,
+        journal=None,
     ) -> None:
-        self.provider = provider
+        self.provider, self.journal = provider, journal
         self.model = model
         self.temperature = temperature
         self.api_key = api_key

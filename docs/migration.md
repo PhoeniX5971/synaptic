@@ -253,3 +253,10 @@ first output. Agents do not retry unless given `retry=`.
   fields, pagination parameters, httpx2 transport); Synaptic handles both SDK majors
   with the same public behaviour, except that SDK 2 drops unknown vendor fields from
   tool results.
+
+## Journal
+
+- New and opt-in: `synaptic.persist`, `Journal`, `JournalError`, `synaptic.journal`
+  stores, `Agent(journal=)`, `Model(journal=)`. Nothing is recorded unless enabled.
+- Ledger entries gain detail: `run_end` carries `error`/`detail` when a run did not
+  complete, `retry` carries `pause`, and a `final` entry records a run ended by a tool.

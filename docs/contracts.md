@@ -513,3 +513,33 @@ before out-of-context ones, which does not affect what is prunable.
   required between runs. Unresolved tool exchanges still block continuation.
 - MCP: a server whose start failed no longer occupies a connection slot, and
   overlapping `disconnect` calls keep the draining flag until the last one ends.
+
+## Journal (opt-in persistence)
+
+- Resolution order for the journal that applies: the owner's own (`Agent.journal`,
+  `Model.journal`), then the context-scoped one (`Journal.scope()`), then the process
+  default (`synaptic.persist`). With none, recording is a no-op.
+- Entries: `{"v": 1, "id", "seq", "at", "kind", <correlation>, <fields>}`. Correlation is
+  the diagnostic correlation context (`run_id`, `session_id`, `call_id`, consumer labels).
+  `seq` is per Journal object; stores preserve append order.
+- Model entries are written in `core/_runner.invoke` and `core/_model_stream.astream`,
+  the paths every adapter uses (`ainvoke` and `Agent.arun` drain `astream`):
+  `model_request` before the provider call, then exactly one of `model_response` or
+  `model_error`. A retried call produces one request/outcome pair per attempt.
+- Tool entries: `tool_call` after policy and admission and before the executor; then
+  `tool_result` or `tool_error`. Denials, unknown tools and invalid arguments produce
+  `tool_error` without a `tool_call`. Model one-shot dispatch records the same kinds.
+- Agent lifecycle facts are written through the same call that feeds the Ledger, so
+  both carry `run_start`, `input`, `handoff`, `retry`, `final`, `run_end`. Events queued
+  with `notify` are recorded as `event` when delivered. `session_snapshot` is written
+  after `run_end` when `snapshots` is on.
+- MCP diagnostic events (`mcp.*`) are mirrored with `.` replaced by `_`; they use the
+  scoped or process journal, not an agent's own.
+- Cleaning: values become JSON-compatible; keys matching the credential pattern are
+  redacted; `secrets` are replaced in every string; no truncation. With
+  `payloads=False`, top-level content fields are omitted.
+- Failure: a store or redaction error increments `Journal.failures` and warns
+  (`RuntimeWarning`), or raises `JournalError` when `strict`.
+- `Store` is `append(entry)`, `read(**filters)`, `close()`. Filters match top-level
+  fields by equality, or membership when given a list. `SQLiteStore` commits each entry
+  (WAL, synchronous NORMAL) and indexes kind, run, session, model-call and call IDs.

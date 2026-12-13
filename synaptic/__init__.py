@@ -25,6 +25,7 @@ from .signal import (
 from .core.invocation import Executor, Invocation, LocalExecutor
 from .run.scheduling import ThreadScheduler
 from .run.ledger import Ledger
+from .journal import Journal, JournalError, persist
 
 
 def __getattr__(name):
@@ -73,6 +74,9 @@ __all__ = [
     "LocalExecutor",
     "ThreadScheduler",
     "Ledger",
+    "Journal",
+    "JournalError",
+    "persist",
     "MCPHub",
     "StdioMCPServer",
     "HttpMCPServer",

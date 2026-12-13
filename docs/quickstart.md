@@ -99,4 +99,5 @@ be isolated.
 - [Tool guide](core/tool.md): parallel-safe tools and non-English text.
 - [Events](core/streaming-events.md) and the [run ledger](core/ledger.md): observing,
   timing and recording runs.
+- [Persistence](core/persistence.md): record everything a run does and resume from it.
 - [Support and limitations](support.md) before you rely on it in production.

@@ -8,6 +8,7 @@ from typing import Optional
 from ._completion import Completion
 from . import _attempt
 from ..logging import _bus
+from ..journal import _model as _journal
 from ._runner import _check, _ctx, run_tools_async, remember
 from ._execution_state import ExecutionState, check_cancelled
 
@@ -52,8 +53,9 @@ async def astream(
 
     tools = list(getattr(model.llm, "synaptic_tools", ()))
     created = datetime.now().astimezone(timezone.utc)
-    t0 = time.monotonic()
+    t0, first = time.monotonic(), None
     completion = Completion()
+    journal = _journal.request(model, call_id, operation, prompt, role, images, audio, kwargs)
 
     _attempt.begin(model, prompt, role, images, audio)
     source = model.llm.astream(
@@ -65,7 +67,9 @@ async def astream(
             if abort and abort.is_set():
                 raise asyncio.CancelledError()
             completion.add(chunk)
+            first = first or time.monotonic()
             if not chunk.is_final and chunk.text:
+                _journal.chunk(journal, call_id, chunk.text)
                 if streaming and _bus.stream_chunks and _bus.active():
                     _bus.emit(
                         {"type": "model.stream.chunk", "model_call_id": call_id, "text": chunk.text}
@@ -74,6 +78,7 @@ async def astream(
     except BaseException as error:
         partial = completion.memory(created)
         ExecutionState(partial, abort).interrupt(error)
+        _journal.failure(journal, call_id, error, t0, completion.text)
         remember(model, partial, _automem, prompt, role, created, images, audio, t0)
         raise
     finally:
@@ -102,8 +107,9 @@ async def astream(
         )
 
     final_mem = completion.memory(created)
+    _journal.response(journal, call_id, final_mem, t0, first)
     remember(model, final_mem, _automem, prompt, role, created, images, audio, t0)
-    with ExecutionState(final_mem, abort):
+    with ExecutionState(final_mem, abort), _journal.using(journal):
         check_cancelled(abort)
         if _autorun and final_mem.tool_calls:
             await run_tools_async(

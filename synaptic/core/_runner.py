@@ -10,6 +10,7 @@ from ._execution_state import ExecutionState, check_cancelled
 from .base.content import media_content
 from .capabilities import Capabilities, UnsupportedCapability
 from ..logging import _bus
+from ..journal import _model as _journal
 from ._tool_execution import run_tools_sync, run_tools_async
 
 
@@ -66,16 +67,22 @@ def invoke(
 
     tools = list(getattr(model.llm, "synaptic_tools", ()))
     created = datetime.now().astimezone(timezone.utc)
-    t0 = time.monotonic()
+    t0, call_id = time.monotonic(), uuid4().hex
+    journal = _journal.request(model, call_id, "invoke", prompt, role, images, audio, kwargs)
     _attempt.begin(model, prompt, role, images, audio)
-    memory = model.llm.invoke(prompt=prompt, role=role, images=images, audio=audio, **kwargs)
+    try:
+        memory = model.llm.invoke(prompt=prompt, role=role, images=images, audio=audio, **kwargs)
+    except BaseException as error:
+        _journal.failure(journal, call_id, error, t0)
+        raise
     _attempt.observe(model)
+    _journal.response(journal, call_id, memory, t0)
 
     if _bus.active():
         _bus.emit(
             {
                 "type": "model.invoke",
-                "model_call_id": uuid4().hex,
+                "model_call_id": call_id,
                 "provider": str(model.provider),
                 "model": model.model,
                 "prompt": prompt,
@@ -93,7 +100,7 @@ def invoke(
     _automem = automem if automem is not None else model.automem
 
     remember(model, memory, _automem, prompt, role, created, images, audio, t0)
-    with ExecutionState(memory, abort):
+    with ExecutionState(memory, abort), _journal.using(journal):
         check_cancelled(abort)
         if _autorun and memory.tool_calls:
             run_tools_sync(
