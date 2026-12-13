@@ -152,3 +152,40 @@ def test_aclose_releases_the_async_client():
 
     asyncio.run(run())
     assert closed == [True]
+
+
+def test_streams_request_usage_and_respect_caller_extra_body():
+    bodies = []
+
+    def handle(request):
+        bodies.append(json.loads(request.content))
+        if not bodies[-1].get("stream"):
+            return httpx.Response(
+                200,
+                json={
+                    "id": "r", "object": "chat.completion", "created": 0, "model": "fixture",
+                    "choices": [{"index": 0, "finish_reason": "stop",
+                                 "message": {"role": "assistant", "content": "x"}}],
+                },
+            )
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=stream_reply())
+
+    async def run():
+        instance = adapter(handle)
+        [c async for c in instance.astream("prompt")]
+        caller = {"seed_tag": "a", "stream_options": {"include_usage": False}}
+        final = [c async for c in instance.astream("prompt", extra_body=caller)][-1]
+        partial = {"stream_options": {"continuous_usage_stats": True}}
+        [c async for c in instance.astream("prompt", extra_body=partial)]
+        instance.invoke("prompt")
+        await instance.aclose()
+        return caller, partial, final
+
+    caller, partial, final = asyncio.run(run())
+    assert bodies[0]["stream_options"] == {"include_usage": True}
+    assert bodies[1]["seed_tag"] == "a" and bodies[1]["stream_options"] == {"include_usage": False}
+    assert bodies[2]["stream_options"] == {"continuous_usage_stats": True, "include_usage": True}
+    assert "stream_options" not in bodies[3]
+    assert caller == {"seed_tag": "a", "stream_options": {"include_usage": False}}
+    assert partial == {"stream_options": {"continuous_usage_stats": True}}
+    assert (final.input_tokens, final.output_tokens) == (12, 3)

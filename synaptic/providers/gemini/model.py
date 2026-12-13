@@ -6,6 +6,7 @@ import google.genai as genai
 from google.genai import types
 
 from ...core.base import BaseModel, History, ResponseFormat, ResponseMem
+from .. import _usage
 from ...core.tool import Tool, ToolCall, ToolRegistry, collect_tools, register_callback
 from .helpers import build_audio_parts, build_image_parts, history_contents
 
@@ -127,13 +128,14 @@ class GeminiAdapter(GeminiStream, BaseModel):
                             ToolCall(name=call.name, args=call.args or {}, id=call.id)
                         )
 
-        um = getattr(response, "usage_metadata", None)
+        tokens_in, tokens_out, reasoning = _usage.gemini(getattr(response, "usage_metadata", None))
         return ResponseMem(
             message=message,
             created=created,
             tool_calls=tool_calls,
-            input_tokens=getattr(um, "prompt_token_count", None),
-            output_tokens=getattr(um, "candidates_token_count", None),
+            input_tokens=tokens_in,
+            output_tokens=tokens_out,
+            reasoning_tokens=reasoning,
             finish_reason=str(response.candidates[0].finish_reason)
             if response.candidates
             else None,

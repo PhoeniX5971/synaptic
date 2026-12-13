@@ -56,12 +56,15 @@ class ResponseMem(Memory):
         finish_reason: Optional[str] = None,
         extensions: Optional[dict] = None,
         content=None,
+        reasoning_tokens: Optional[int] = None,
     ):
         super().__init__(message, created, role, content)
         self.tool_calls: List[ToolCall] = tool_calls or []
         self.tool_results: List = tool_results or []
         self.input_tokens = input_tokens
         self.output_tokens = output_tokens
+        # Part of output_tokens spent reasoning; None when not reported separately.
+        self.reasoning_tokens = reasoning_tokens
         self.extensions = dict(extensions or {})
         self.finish_reason = normalize_finish(finish_reason, self.extensions)
         # Model-call duration set by the runner; observational, not serialized.

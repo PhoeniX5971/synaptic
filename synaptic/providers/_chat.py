@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 
 from ..core.base import ResponseChunk, ResponseMem, ToolCallArgsDelta
 from ..core.tool import ToolCall
+from . import _usage
 
 
 def arguments(text):
@@ -25,13 +26,14 @@ def parse_calls(message):
 
 def response_memory(response):
     choice = response.choices[0] if response.choices else None
-    usage = getattr(response, "usage", None)
+    tokens_in, tokens_out, reasoning = _usage.chat(getattr(response, "usage", None))
     return ResponseMem(
         choice.message.content or "" if choice else "",
         datetime.now(timezone.utc),
         tool_calls=parse_calls(choice.message) if choice else [],
-        input_tokens=getattr(usage, "prompt_tokens", None),
-        output_tokens=getattr(usage, "completion_tokens", None),
+        input_tokens=tokens_in,
+        output_tokens=tokens_out,
+        reasoning_tokens=reasoning,
         finish_reason=getattr(choice, "finish_reason", None),
         extensions={"response_id": getattr(response, "id", None)},
     )
@@ -73,12 +75,14 @@ async def assemble(source, abort=None):
             yield ResponseChunk(
                 "", function_call=ToolCall(call["name"], arguments(call["args"]), id=call["id"])
             )
+        tokens_in, tokens_out, reasoning = _usage.chat(usage)
         yield ResponseChunk(
             text,
             is_final=True,
             finish_reason=finish,
-            input_tokens=getattr(usage, "prompt_tokens", None),
-            output_tokens=getattr(usage, "completion_tokens", None),
+            input_tokens=tokens_in,
+            output_tokens=tokens_out,
+            reasoning_tokens=reasoning,
             extensions={"response_id": response_id},
         )
     finally:

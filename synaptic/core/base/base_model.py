@@ -39,6 +39,7 @@ class ResponseChunk:
     output_tokens: Optional[int] = None
     final: bool = False
     extensions: dict[str, Any] = field(default_factory=dict)
+    reasoning_tokens: Optional[int] = None  # Part of output_tokens spent reasoning.
 
     def __post_init__(self):
         self.extensions = dict(self.extensions)

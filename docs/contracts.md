@@ -440,3 +440,17 @@ before out-of-context ones, which does not affect what is prunable.
 - `transient()` additionally matches any error with `TransportError` in its class
   hierarchy (by name). Status-less `APIError` remains non-transient.
 - `synaptic.run` exports `RetryPolicy` and `transient`.
+
+## Token counts
+
+- `ResponseMem` and the final `ResponseChunk` carry `input_tokens`, `output_tokens` and
+  `reasoning_tokens`. `output_tokens` includes reasoning for every provider;
+  `reasoning_tokens` is a subset of it, or None when not reported separately.
+  Normalisation lives in providers/_usage.py (chat, gemini, xai).
+- Streams request usage: OpenAI-family adapters merge `include_usage: True` into the
+  caller's `stream_options`; Together merges it into `extra_body["stream_options"]`.
+  Caller-supplied keys, including `include_usage: False`, are kept.
+- History v1 entries gain an optional `reasoning_tokens` key, written only when the value
+  is not None. Readers older than this change reject entries that contain it.
+- Ledger `model` entries, `summary()`, `TurnComplete` signals and model diagnostic events
+  include `reasoning_tokens`.

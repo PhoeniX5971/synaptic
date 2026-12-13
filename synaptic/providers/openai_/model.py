@@ -71,7 +71,10 @@ class OpenAIAdapter(BaseModel):
             **kwargs,
         }
         if streaming:
-            params.update(stream=True, stream_options={"include_usage": True})
+            # Always ask for the usage chunk; a caller's own stream_options are kept.
+            options = dict(params.get("stream_options") or {})
+            options.setdefault("include_usage", True)
+            params.update(stream=True, stream_options=options)
         if self.response_format == ResponseFormat.JSON:
             schema = self.response_schema
             if hasattr(schema, "model_json_schema"):

@@ -11,6 +11,7 @@ class Completion:
         self.tool_calls: list[Any] = []
         self.input_tokens: int | None = None
         self.output_tokens: int | None = None
+        self.reasoning_tokens: int | None = None
         self.finish_reason: str | None = None
         self.extensions: dict[str, Any] = {}
 
@@ -24,7 +25,7 @@ class Completion:
             call.id != chunk.function_call.id for call in self.tool_calls
         ):
             self.tool_calls.append(chunk.function_call)
-        for field in ("input_tokens", "output_tokens", "finish_reason"):
+        for field in ("input_tokens", "output_tokens", "reasoning_tokens", "finish_reason"):
             value = getattr(chunk, field, None)
             if value is not None:
                 setattr(self, field, value)
@@ -38,6 +39,7 @@ class Completion:
             tool_results=tool_results,
             input_tokens=self.input_tokens,
             output_tokens=self.output_tokens,
+            reasoning_tokens=self.reasoning_tokens,
             finish_reason=self.finish_reason,
             extensions=dict(self.extensions),
         )

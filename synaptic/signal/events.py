@@ -35,6 +35,7 @@ class TurnComplete:
     input_tokens: Optional[int] = None
     output_tokens: Optional[int] = None
     final: bool = False
+    reasoning_tokens: Optional[int] = None
 
 
 @dataclass

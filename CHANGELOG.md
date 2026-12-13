@@ -2,6 +2,7 @@
 
 ## Unreleased — integration qualification
 
+- Token counts are consistent across providers: `reasoning_tokens` added, `output_tokens` always includes reasoning, and Together streams report usage by default.
 - Together streams through the SDK's native `AsyncTogether` client; the background-thread bridge is removed.
 - `History.from_exchanges(pairs, room=N)` rebuilds a history from saved question/answer pairs.
 - `Agent(retry=RetryPolicy(...))` repeats model calls that fail before any output; broken-connection transport errors count as temporary.

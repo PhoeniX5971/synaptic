@@ -12,6 +12,7 @@ ResponseChunk(
     finish_reason=None,
     input_tokens=0,
     output_tokens=0,
+    reasoning_tokens=None,
 )
 ```
 
@@ -19,7 +20,8 @@ ResponseChunk(
 - `is_final`: true on the final chunk.
 - `function_call`: optional `ToolCall`.
 - `finish_reason`: provider finish reason when available.
-- `input_tokens` / `output_tokens`: token counts when available.
+- `input_tokens` / `output_tokens` / `reasoning_tokens`: token counts when available,
+  on the final chunk. See [token counts](model.md#token-counts) for what they mean.
 
 ## Model Streaming
 

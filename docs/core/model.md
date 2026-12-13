@@ -59,6 +59,36 @@ carry `latency_ms`, the duration of the model call.
 res = await model.ainvoke("Hello")
 ```
 
+## Token counts
+
+Every response, streamed or not, carries the same three counts, with the same meaning
+for every provider:
+
+- `input_tokens`: tokens sent.
+- `output_tokens`: every token generated and billed as output, **reasoning included**.
+- `reasoning_tokens`: the part of `output_tokens` spent reasoning, or `None` when the
+  provider does not report it separately.
+
+```python
+res = model.invoke("Hello")
+print(res.input_tokens, res.output_tokens, res.reasoning_tokens)
+```
+
+Synaptic asks for usage on every stream (`stream_options.include_usage` for
+OpenAI-compatible providers; through `extra_body` for Together, whose SDK has no such
+argument), so streamed replies get counts too. Pass your own `stream_options` (or, for
+Together, `extra_body={"stream_options": ...}`) to change that; your values win.
+
+| Provider | Reasoning count | How `output_tokens` is formed |
+| --- | --- | --- |
+| OpenAI, DeepSeek, Universal OpenAI, Together | `completion_tokens_details.reasoning_tokens` | `completion_tokens` (already includes reasoning) |
+| Gemini | `thoughts_token_count` | candidates plus thoughts |
+| xAI | `reasoning_tokens` | completion plus reasoning, when the response total shows they were counted separately |
+| Claude, Vertex | not reported (`None`) | as reported |
+
+The counts are saved with the reply in history; `reasoning_tokens` is written only when
+known.
+
 ## Streaming
 
 ```python

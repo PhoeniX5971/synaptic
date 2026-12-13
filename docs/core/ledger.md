@@ -23,7 +23,7 @@ Every entry has `seq`, `at` (UTC ISO time), `kind` and `session_id`.
 | --- | --- |
 | `run_start` | — |
 | `input` | `prompt`, `role` |
-| `model` | `provider`, `model`, `message`, `tool_calls`, token counts, `finish_reason`, `latency_ms` |
+| `model` | `provider`, `model`, `message`, `tool_calls`, token counts (input, output, reasoning), `finish_reason`, `latency_ms` |
 | `tool_start` | `call_id`, `name`, `args` |
 | `tool_end` | `call_id`, `name`, `result` or `error`, `latency_ms` |
 | `tool_error` | `call_id`, `name`, `error`, `latency_ms` (the tool raised and the run ended) |

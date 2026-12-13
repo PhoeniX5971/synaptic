@@ -28,6 +28,8 @@ def encode(memory):
             finish_reason=memory.finish_reason,
             extensions=copy.deepcopy(memory.extensions),
         )
+        if memory.reasoning_tokens is not None:  # Written only when known.
+            entry["reasoning_tokens"] = memory.reasoning_tokens
     return entry
 
 

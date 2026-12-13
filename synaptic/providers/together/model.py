@@ -64,6 +64,12 @@ class TogetherAdapter(BaseModel):
         }
         if should_stream:
             params["stream"] = True
+            # Ask for the usage chunk, as the OpenAI-family adapters do. The SDK has no
+            # stream_options argument, so it travels in extra_body; caller values win.
+            extra = dict(params.get("extra_body") or {})
+            options = dict(extra.get("stream_options") or {})
+            options.setdefault("include_usage", True)
+            params["extra_body"] = {**extra, "stream_options": options}
         if self.together_tools and self.response_format == ResponseFormat.NONE:
             params["tools"] = self.together_tools
             params["tool_choice"] = "auto"

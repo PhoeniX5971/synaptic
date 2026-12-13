@@ -96,6 +96,7 @@ async def astream(
                 "response": completion.text,
                 "input_tokens": completion.input_tokens,
                 "output_tokens": completion.output_tokens,
+                "reasoning_tokens": completion.reasoning_tokens,
                 "latency_ms": int((time.monotonic() - t0) * 1000),
             }
         )

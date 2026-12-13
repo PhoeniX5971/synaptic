@@ -84,10 +84,12 @@ async def collect(
                 await _fire("TurnComplete", TurnComplete(
                     message=accumulated, tool_calls=tool_calls, final=final_seen,
                     input_tokens=chunk.input_tokens, output_tokens=chunk.output_tokens,
+                    reasoning_tokens=chunk.reasoning_tokens,
                 ))
                 yield ResponseChunk(text=accumulated, is_final=True, final=final_seen,
                                     input_tokens=chunk.input_tokens,
                                     output_tokens=chunk.output_tokens,
+                                    reasoning_tokens=chunk.reasoning_tokens,
                                     finish_reason=chunk.finish_reason,
                                     extensions=dict(chunk.extensions))
                 return
@@ -115,6 +117,7 @@ async def collect(
                 await _fire("TurnComplete", TurnComplete(
                     message=accumulated, tool_calls=tool_calls,
                     input_tokens=chunk.input_tokens, output_tokens=chunk.output_tokens,
+                    reasoning_tokens=chunk.reasoning_tokens,
                 ))
 
         yield chunk

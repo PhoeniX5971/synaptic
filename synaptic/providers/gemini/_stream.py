@@ -6,6 +6,7 @@ from typing import AsyncIterator, List, Optional
 from google.genai import types
 from ...core.base import ResponseChunk, ResponseFormat
 from ...core.tool import ToolCall
+from .. import _usage
 from .helpers import build_audio_parts, build_image_parts
 
 
@@ -106,11 +107,13 @@ class GeminiStream(BaseModel):
                 if inspect.isawaitable(result):
                     await result
 
+        tokens_in, tokens_out, reasoning = _usage.gemini(usage_metadata)
         yield ResponseChunk(
             text=accumulated_message,
             is_final=True,
             function_call=None,
-            input_tokens=getattr(usage_metadata, "prompt_token_count", None),
-            output_tokens=getattr(usage_metadata, "candidates_token_count", None),
+            input_tokens=tokens_in,
+            output_tokens=tokens_out,
+            reasoning_tokens=reasoning,
             finish_reason=finish_reason,
         )

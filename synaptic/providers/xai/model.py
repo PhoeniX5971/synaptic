@@ -3,6 +3,7 @@ import inspect
 import asyncio
 import json
 from ...core._json import dumps
+from .. import _usage
 from datetime import datetime, timezone
 from typing import Any, AsyncIterator, List, Optional
 
@@ -87,13 +88,14 @@ class XAIAdapter(XAIRequest, BaseModel):
                 message = dumps(json.loads(message))
             except Exception:
                 pass
-        u = usage or getattr(response, "usage", None)
+        tokens_in, tokens_out, reasoning = _usage.xai(usage or getattr(response, "usage", None))
         return ResponseMem(
             message=message,
             created=created,
             tool_calls=tool_calls,
-            input_tokens=getattr(u, "prompt_tokens", None),
-            output_tokens=getattr(u, "completion_tokens", None),
+            input_tokens=tokens_in,
+            output_tokens=tokens_out,
+            reasoning_tokens=reasoning,
             finish_reason=str(getattr(response, "finish_reason", "")) or None,
             extensions={"response_id": getattr(response, "id", None)},
         )
@@ -146,13 +148,14 @@ class XAIAdapter(XAIRequest, BaseModel):
         for tfc in parse_calls(last_response) if last_response is not None else []:
             yield ResponseChunk(text="", is_final=False, function_call=tfc)
 
-        u = getattr(last_response, "usage", None)
+        tokens_in, tokens_out, reasoning = _usage.xai(getattr(last_response, "usage", None))
         yield ResponseChunk(
             text=accumulated,
             is_final=True,
             function_call=None,
-            input_tokens=getattr(u, "prompt_tokens", None),
-            output_tokens=getattr(u, "completion_tokens", None),
+            input_tokens=tokens_in,
+            output_tokens=tokens_out,
+            reasoning_tokens=reasoning,
             finish_reason=str(getattr(last_response, "finish_reason", "")) or None,
             extensions={"response_id": getattr(last_response, "id", None)},
         )

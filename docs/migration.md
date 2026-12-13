@@ -203,3 +203,16 @@ first output. Agents do not retry unless given `retry=`.
 - `TogetherAdapter.capabilities.async_transport` is now `"native"` (was `"bounded-thread"`).
 - Close Together models with `await model.aclose()` (or `close()` for the sync client) as
   for other providers; the async client holds its own connection pool.
+
+## Consistent token counts
+
+- New `reasoning_tokens` on responses, final stream chunks, `TurnComplete`, ledger
+  entries and diagnostics.
+- **Gemini and xAI `output_tokens` now include reasoning tokens** when the provider
+  reports them separately (Gemini thinking models; xAI reasoning models), matching the
+  OpenAI-style meaning. Totals for those models will be higher than before, and closer
+  to what is billed. Other providers' numbers are unchanged.
+- Together streams now request usage by default, so streamed Together replies carry
+  token counts without an `extra_body`.
+- OpenAI-family adapters no longer overwrite a caller's `stream_options`.
+- Saved histories may contain `reasoning_tokens`; load them with this version or later.
