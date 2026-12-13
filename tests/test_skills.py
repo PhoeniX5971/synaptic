@@ -152,3 +152,20 @@ def test_preloaded_tools_never_change_and_unloaded_finals_are_refused():
     assert before == agent.tool_names() and {"draw", "palette", "read_clause", "final_review"} <= before
     assert "Load the figma skill first" in agent.session.history.entries[1].tool_results[0]["error"]
     assert result.output == Design(frames=1) and "Use frames." in agent._compose()
+
+
+def test_unloading_is_opt_in_and_removes_tools_and_instructions():
+    events = []
+    unload = ToolCall("unload_skill", {"name": "figma"}, id="u")
+    model = scripted([], [load("figma")], [ToolCall("draw", {}, id="d")], [unload], "done")
+    skills = Skills(catalog(), allow_unload=True)
+    agent = Agent(model, extensions=[skills, Todos()])
+    agent.on("skill_unloaded", events.append)
+    assert "unload_skill" in agent.tool_names()
+    assert agent.run("go").message == "done" and events == ["figma"] and skills.loaded == []
+    assert "draw" not in agent.tool_names() and "Use frames." not in agent._compose()
+    assert "Use frames." in model.prompts[2] and "Use frames." not in model.prompts[3]
+    with pytest.raises(ValueError, match="not loaded"):
+        skills.unload("figma")
+    assert skills.load("figma").startswith("Skill figma loaded")  # it can be loaded again
+    assert "unload_skill" not in Agent(scripted([], "x"), extensions=[Skills(catalog()), Todos()]).tool_names()

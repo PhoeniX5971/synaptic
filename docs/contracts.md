@@ -632,3 +632,5 @@ plain JSON items; `read_resource` and `get_prompt` return the result as plain JS
 hub methods run inside a hub operation and revive a failed session first.
 `resource_tools()` returns four unregistered tools whose errors are returned to the
 model. Resource subscriptions and change notifications are not handled.
+- `Skills(allow_unload=True)` offers `unload_skill`; `Skills.unload` removes the name
+  from the loaded list, queues `skill_unloaded` and leaves todos and history untouched.

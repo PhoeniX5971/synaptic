@@ -115,7 +115,12 @@ agent = Agent(model, session=session, extensions=[Todos(), Skills([review, figma
   the first valid final call wins. Without a required final, plain text ends the run.
 - **Loaded skills stay loaded for the life of the session**, including across
   `Session.to_dict()` / `from_dict()`. Only the names are saved, so pass the same `Skill`
-  objects again when restoring. There is no unload.
+  objects again when restoring.
+- Unloading is off by default. `Skills(skills, allow_unload=True)` adds an
+  `unload_skill` tool (and `skills.unload(name)`): the skill's instructions and tools go
+  away from the next turn, a `skill_unloaded` event fires, and its todo items stay.
+  History still contains the earlier calls to its tools; whether every provider accepts
+  that has not been checked against live services, which is why it is opt-in.
 - Event: `skill_loaded` with the skill's name.
 
 **Prompt caching.** Loading a skill never rewrites existing instruction text: the

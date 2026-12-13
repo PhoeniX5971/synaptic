@@ -31,9 +31,9 @@ class Skills(Extension):
 
     name = "skills"
 
-    def __init__(self, skills: Iterable[Skill], preload_tools: bool = False):
+    def __init__(self, skills: Iterable[Skill], preload_tools: bool = False, allow_unload: bool = False):
         self._skills = {skill.name: skill for skill in skills}
-        self.preload_tools = preload_tools
+        self.preload_tools, self.allow_unload = preload_tools, allow_unload
         self._finals = {
             name: FinalAnswer(
                 skill.final,
@@ -54,6 +54,14 @@ class Skills(Extension):
         declaration = {"name": "load_skill", "description": description, "parameters": parameters}
         self._loader = Tool(
             "load_skill", declaration, self.load, add_to_registry=False, metadata={"errors": "return"}
+        )
+        removal = {
+            "name": "unload_skill",
+            "description": "Unload a skill you no longer need: its instructions and tools go away.",
+            "parameters": parameters,
+        }
+        self._unloader = Tool(
+            "unload_skill", removal, self.unload, add_to_registry=False, metadata={"errors": "return"}
         )
 
     def _gate(self, name: str) -> Callable[[], Optional[str]]:
@@ -107,9 +115,21 @@ class Skills(Extension):
         self.agent.notify("skill_loaded", name)
         return f"Skill {name} loaded. Its instructions and tools are available from your next step."
 
+    def unload(self, name: str) -> str:
+        """Unload a skill (also the `unload_skill` tool when `allow_unload=True`).
+
+        Its todo items stay on the list. Earlier calls to its tools remain in history.
+        """
+        if name not in self.loaded:
+            raise ValueError(f"Skill {name!r} is not loaded.")
+        self.state["loaded"] = [item for item in self.loaded if item != name]
+        self.agent.notify("skill_unloaded", name)
+        return f"Skill {name} unloaded."
+
     def tools(self) -> List[Tool]:
         active = self._skills if self.preload_tools else self.loaded
-        return [self._loader, *(tool for name in active for tool in self._bundle(name))]
+        own = [self._loader, *([self._unloader] if self.allow_unload else [])]
+        return [*own, *(tool for name in active for tool in self._bundle(name))]
 
     def instructions(self) -> str:
         catalog = [f"- {skill.name}: {skill.description}" for skill in self._skills.values()]
