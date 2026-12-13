@@ -634,3 +634,7 @@ hub methods run inside a hub operation and revive a failed session first.
 model. Resource subscriptions and change notifications are not handled.
 - `Skills(allow_unload=True)` offers `unload_skill`; `Skills.unload` removes the name
   from the loaded list, queues `skill_unloaded` and leaves todos and history untouched.
+- A single tool call is implemented once as a step generator in agent/_toolcall.py
+  (`_steps`), driven synchronously by `_timed` and asynchronously by `_atimed`; an
+  exception from an observer, the policy or the executor is thrown back into the
+  generator at the point it yielded.

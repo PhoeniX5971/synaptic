@@ -12,7 +12,7 @@ from synaptic import FinalAnswer, Skill, Skills, Todo, Todos
 from synaptic.run import RetryPolicy
 from synaptic import Journal, persist
 from synaptic.journal import Buffered, MemoryStore
-from synaptic import Budget, Price, Prices
+from synaptic import Budget, Pause, Price, Prices
 
 history = History(size=20)
 model = Model(Provider.OPENAI, "fixture", history=history, autorun=False, enforce_schema=True)
@@ -44,6 +44,11 @@ assert_type(journal.entries(kind="tool_call"), list[dict[str, Any]])
 assert_type(journal.usage(), dict[str, Any])
 assert_type(persist(journal), Journal | None)
 persist(None)
+reply = Model(Provider.OPENAI, "fixture", prompt_cache="tenant").invoke("hello")
+assert_type(reply.reasoning, str)
+assert_type(reply.cached_tokens, int | None)
+assert_type(reply.paused, dict[Any, Any] | None)
+assert_type(Pause("Approve?", amount=3).prompt, str)
 prices = Prices({"m": Price(input=1.0, output=2.0)})
 assert_type(prices.cost("m", model.invoke("hello")), float | None)
 Agent(model, budget=Budget(max_cost=1.0, prices=prices), fallbacks=[model])
@@ -97,6 +102,7 @@ INVALID = [
     'Journal(MemoryStore()).record()',
     'Price(input="cheap")',
     'Budget(max_tokens="many")',
+    'Pause(42)',
     'Buffered(MemoryStore(), max_pending="lots")',
     'model.invoke("hello").latency_ms + 1',
 ]
