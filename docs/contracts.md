@@ -543,3 +543,12 @@ before out-of-context ones, which does not affect what is prunable.
 - `Store` is `append(entry)`, `read(**filters)`, `close()`. Filters match top-level
   fields by equality, or membership when given a list. `SQLiteStore` commits each entry
   (WAL, synchronous NORMAL) and indexes kind, run, session, model-call and call IDs.
+- `Buffered(store)` queues entries and writes them in order on one daemon thread, which
+  also awaits stores whose methods are coroutines. A failed append leaves the entry at
+  the head of the queue and waits `retry_after` before retrying; reads and close run on
+  the same thread after the queue drains. `flush()` without a timeout returns False
+  instead of waiting on a failing store. Overflow beyond `max_pending` drops and counts
+  new entries, or blocks. `strict` with a buffered store raises `ValueError`.
+- `Journal(on_error=, retry_after=)`: on a failed inline write the handler replaces the
+  warning (its own errors are swallowed) and writes are skipped for `retry_after`
+  seconds, counted in `Journal.dropped`.

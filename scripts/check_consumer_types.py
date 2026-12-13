@@ -11,7 +11,7 @@ from synaptic import ToolCallResult, set_ensure_ascii, Ledger, Session, Tool, su
 from synaptic import FinalAnswer, Skill, Skills, Todo, Todos
 from synaptic.run import RetryPolicy
 from synaptic import Journal, persist
-from synaptic.journal import MemoryStore
+from synaptic.journal import Buffered, MemoryStore
 
 history = History(size=20)
 model = Model(Provider.OPENAI, "fixture", history=history, autorun=False, enforce_schema=True)
@@ -43,6 +43,8 @@ assert_type(journal.entries(kind="tool_call"), list[dict[str, Any]])
 assert_type(journal.usage(), dict[str, Any])
 assert_type(persist(journal), Journal | None)
 persist(None)
+assert_type(Buffered(MemoryStore(), retry_after=1.0).flush(timeout=1.0), bool)
+Journal(MemoryStore(), buffered=True, on_error=lambda error, entry: None, retry_after=5.0)
 Agent(model, journal=journal)
 assert_type(controlled.task, dict[str, Any])
 assert_type(controlled.as_tool("worker", "Work"), Tool)
@@ -89,6 +91,7 @@ INVALID = [
     'History.from_exchanges([], room="some")',
     'Journal(MemoryStore(), strict="very")',
     'Journal(MemoryStore()).record()',
+    'Buffered(MemoryStore(), max_pending="lots")',
     'model.invoke("hello").latency_ms + 1',
 ]
 

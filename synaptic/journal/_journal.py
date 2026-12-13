@@ -1,6 +1,7 @@
 """The journal: an opt-in, append-only record of everything a model or agent run did."""
 
 import threading
+import time
 import warnings
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -10,6 +11,7 @@ from uuid import uuid4
 
 from ..logging import _bus
 from ._clean import clean
+from .buffered import Buffered
 from .stores import Entry, Store, open_store
 
 
@@ -25,6 +27,10 @@ class Journal:
     context: "summary" records how many entries each model call saw; "full" records them.
     snapshots: save the session at the end of every agent run, so it can be resumed.
     strict: a failed write raises JournalError instead of warning and continuing.
+    on_error: called with (error, entry) for a failed write instead of a warning.
+    retry_after: after a failed write, skip writing for this many seconds (entries are
+        counted in `dropped`), so a store that fails slowly cannot stall every step.
+    buffered: write on a background thread (see `Buffered`); the run never waits.
     secrets / redact: strings to blank out, and a function applied to every entry.
     """
 
@@ -39,10 +45,20 @@ class Journal:
         strict: bool = False,
         secrets=(),
         redact: Optional[Callable[[Entry], Entry]] = None,
+        on_error: Optional[Callable[[BaseException, Entry], Any]] = None,
+        retry_after: Optional[float] = None,
+        buffered: bool = False,
     ) -> None:
         if context not in ("summary", "full"):
             raise ValueError("context must be summary or full")
-        self.store: Store = open_store(store)
+        opened = open_store(store)
+        if buffered and not isinstance(opened, Buffered):
+            opened = Buffered(opened, on_error=on_error)
+        if strict and isinstance(opened, Buffered):
+            raise ValueError("strict needs a store that writes immediately, not a buffered one")
+        self.store: Store = opened
+        self.on_error, self.retry_after = on_error, retry_after
+        self.dropped, self._paused_until = 0, 0.0
         self.payloads, self.chunks, self.context = payloads, chunks, context
         self.snapshots, self.strict = snapshots, strict
         self.secrets, self.redact = tuple(secrets), redact
@@ -63,16 +79,28 @@ class Journal:
             **_bus._correlation.get(),
             **data,
         }
+        if self._paused_until and time.monotonic() < self._paused_until:
+            self.dropped += 1  # The store failed moments ago; do not make this step wait on it.
+            return
         try:
             entry = clean(entry, self.secrets, self.payloads)
             if self.redact is not None:
                 entry = clean(self.redact(entry), self.secrets)
             self.store.append(entry)
+            self._paused_until = 0.0
         except Exception as error:
             self.failures += 1
             if self.strict:
                 raise JournalError(f"Journal write failed: {type(error).__name__}") from error
-            warnings.warn("Journal write failed: " + type(error).__name__, RuntimeWarning)
+            if self.retry_after:
+                self._paused_until = time.monotonic() + self.retry_after
+            if self.on_error is not None:
+                try:
+                    self.on_error(error, entry)
+                except Exception:
+                    pass  # A failing handler must not break the run either.
+            else:
+                warnings.warn("Journal write failed: " + type(error).__name__, RuntimeWarning)
 
     def entries(self, **filters: Any) -> list[Entry]:
         """Entries in written order, filtered by any field (run_id, session_id, kind, ...)."""

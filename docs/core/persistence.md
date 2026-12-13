@@ -95,6 +95,46 @@ If the saved run stopped with a tool call whose outcome is unknown, continuing r
 until you reconcile it, as with any restored session. Extensions need the same `Skill`
 and `Todos` objects passed again.
 
+## Keeping storage out of the run's way
+
+By default each entry is written before the run continues, which costs a few hundredths
+of a millisecond on a local disk. For a slow disk, a network database, or streamed
+chunks, write in the background instead:
+
+```python
+synaptic.persist("runs.db", buffered=True)
+
+# or, with control over the queue and failures:
+from synaptic.journal import Buffered, SQLiteStore
+store = Buffered(SQLiteStore("runs.db"), max_pending=10_000, retry_after=5.0, on_error=report)
+synaptic.persist(store)
+```
+
+- The run never waits: entries are queued and written, in order, on a background thread.
+- If the store fails, the entry is kept and tried again after `retry_after` seconds.
+  Nothing is lost while the queue has room, and the run is not slowed.
+- If more than `max_pending` entries are waiting, new ones are dropped and counted in
+  `store.dropped` (`on_full="drop"`, the default), or the caller waits (`"block"`).
+- `journal.entries()` and `journal.close()` wait for the queue first; `store.flush()`
+  does it on demand. Queued entries are also written when the process exits normally.
+- A hard crash can lose entries still in the queue. That is the trade for speed, and it
+  is why `strict=True` cannot be combined with a buffered store.
+
+## When the store fails
+
+Recording is never allowed to break a run unless you ask for that:
+
+| Setting | A failed write... |
+| --- | --- |
+| default | warns and the run continues |
+| `on_error=fn` | calls `fn(error, entry)` instead of warning; an error in `fn` is ignored |
+| `retry_after=seconds` | also skips writing for that long, counting skipped entries in `journal.dropped`, so a store that fails slowly cannot hold up every step |
+| `buffered=True` / `Buffered(...)` | happens off the run's thread; warns once per outage (or calls `on_error`), keeps and retries entries |
+| `strict=True` | raises `JournalError` and the run fails |
+
+`journal.failures` counts failed writes. With a buffered store, look at
+`journal.store.failures`, `.dropped` and `.pending`.
+
 ## Your own storage
 
 ```python
@@ -109,11 +149,16 @@ synaptic.persist(PostgresStore(...))
 Entries are plain JSON-compatible dicts. `MemoryStore`, `JSONLStore` and `SQLiteStore`
 are in `synaptic.journal`.
 
+A store may define these three methods with `async def` (for an async database driver).
+Wrap it in `Buffered(...)`, or pass `buffered=True`: the background thread runs them,
+which also makes it usable from synchronous code.
+
 ## Things to know
 
-- Writes are synchronous and happen in the path of the run. The built-in stores take
-  well under a millisecond to a few milliseconds per entry; a slow custom store slows
-  the run by the same amount.
+- Without `buffered`, writes happen in the path of the run. Measured on a local SSD:
+  about 0.03 ms per ordinary entry for SQLite and 0.013 ms for a line file, and about
+  0.4 ms for a 110 KB tool result. A slow custom store slows the run by its own latency
+  unless it is buffered.
 - Tool results that are not JSON-compatible are stored as a type tag such as
   `<MyObject>`; a session containing them cannot be fully restored from its snapshot.
 - The journal is separate from the `Ledger` (an in-memory record of one agent, used for

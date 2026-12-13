@@ -70,9 +70,10 @@ events and the provider adapters are the established core.
 **State and storage**
 
 - Synaptic stores nothing unless you turn on the journal with `synaptic.persist(...)`.
-  Journal writes are synchronous and unbounded in size; retention, rotation and backups
-  of the store are yours. A lenient journal (the default) can miss an entry if a write
-  fails; use `strict=True` when that is unacceptable.
+  Entries are unbounded in size; retention, rotation and backups of the store are
+  yours. A lenient journal (the default) can miss an entry if a write fails, and a
+  buffered one can lose queued entries in a hard crash; use `strict=True` with an
+  unbuffered store when neither is acceptable.
 - `History(archive_limit=...)` bounds resolved evidence; unresolved exchanges are always kept.
 - Context budgets bound the history window, not total request tokens.
 - `ResponseMem.latency_ms` and history compilers are not serialized.

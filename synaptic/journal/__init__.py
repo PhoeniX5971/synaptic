@@ -8,6 +8,7 @@
 
 from ._journal import Journal, JournalError, current, persist, record
 from ._read import latest_session, runs, usage
+from .buffered import Buffered
 from .stores import JSONLStore, MemoryStore, SQLiteStore, Store
 
 __all__ = [
@@ -20,6 +21,7 @@ __all__ = [
     "MemoryStore",
     "JSONLStore",
     "SQLiteStore",
+    "Buffered",
     "usage",
     "runs",
     "latest_session",
