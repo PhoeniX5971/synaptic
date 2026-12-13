@@ -2,6 +2,7 @@
 
 ## Unreleased — integration qualification
 
+- Steering: `agent.steer(message)` gives a running agent more input at its next turn boundary, from another task or thread; unreached input is saved with the session.
 - Tool use with provider reasoning now continues past the first turn: Claude thinking blocks and Gemini/Vertex thought signatures are kept and returned as the providers require.
 - Fixed: the Vertex adapter raised when a reply contained a function call; Vertex thought parts are now `reasoning`.
 - Skills can be unloaded with `Skills(..., allow_unload=True)`.

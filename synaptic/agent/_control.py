@@ -9,6 +9,7 @@ from ..logging import _bus
 from ..signal.collector import SignalMode, needs_text_mode
 from ..signal.dsl import build_dsl_instructions
 from ._delegate import subagent
+from . import _steer
 from ._extend import AgentExtensible
 
 ContextCompiler = Callable[[List[Memory], Dict[str, Any]], List[Memory]]
@@ -37,6 +38,14 @@ class AgentControl(AgentExtensible):
 
     def astream_resume(self, value: Any = None, *, approve: Optional[bool] = None, **kwargs):
         return self.astream(None, _resume=(value, approve), **kwargs)  # type: ignore[attr-defined]
+
+    def steer(self, message, role: str = "user", *, images=None, audio=None) -> None:
+        """Give a running agent more input; it is added before the next model call.
+
+        Safe to call from another task or thread. Never interrupts a model response or
+        a tool batch in progress. Raises `NotRunning` when no run is in progress.
+        """
+        _steer.queue(self, message, role, images, audio)
 
     def handoff(self, model) -> None:
         """Continue on another model from the next turn boundary, same session and tools.

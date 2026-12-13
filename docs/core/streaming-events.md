@@ -66,6 +66,8 @@ Async handlers are supported by `aemit`, which `Agent.arun` uses.
 - `tool_start`: before a tool runs.
 - `tool_end`: after a tool result or error. The observer's `result` copy carries
   `latency_ms`: executor time only, excluding policy and observer time (0 when denied).
+- `steer_applied`: input given with `agent.steer` was added to the conversation; receives
+  the number of messages.
 - `paused`: the run stopped to wait for a person; receives the pending call's details.
 - `fallback`: the run moved to a fallback model (`source, target`).
 - `tool_error`: a tool raised and the run is ending; same arguments as `tool_end`, with

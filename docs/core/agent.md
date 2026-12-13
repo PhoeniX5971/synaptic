@@ -146,6 +146,27 @@ Agent(model, tools=tools, session=session).run(None)   # continue without a new 
 call whose outcome is unknown, continuing raises until you reconcile it with
 `complete_tool_call`. Where the saved session is stored is up to you.
 
+## Steering
+
+```python
+run = asyncio.create_task(agent.arun("Draft the report"))
+...
+agent.steer("Use metric units throughout")   # from another task, thread or event handler
+```
+
+`agent.steer(message)` gives a running agent more input without stopping it. The message
+(a string, or a `UserMem`; `role=`, `images=` and `audio=` are accepted) is added to the
+conversation at the next turn boundary, before the next model call. A model response or
+tool batch in progress always finishes first. If the model was already giving its final
+answer, the run continues with one more turn so the input is not ignored.
+
+- A `steer_applied` event reports how many messages were added.
+- Steering an agent with no run in progress raises `NotRunning`; pass the message to
+  `run()` instead.
+- Input the run never reached (it failed, was cancelled, ran out of turns, or a tool
+  ended it) stays in `session.pending`, is saved with the session, and is added ahead of
+  the prompt of the next run.
+
 ## Handoff
 
 ```python

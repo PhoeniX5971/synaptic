@@ -1,9 +1,10 @@
 import copy
 from dataclasses import dataclass, field
-from typing import Any, Dict, Literal
+from typing import Any, Dict, List, Literal
 from uuid import uuid4
 
-from ..core.base import History
+from ..core.base import History, UserMem
+from ..core.base._history_io import decode, encode
 
 
 @dataclass
@@ -22,6 +23,8 @@ class Session:
     task: Dict[str, Any] = field(default_factory=dict)
     # Per-extension state, keyed by extension name. JSON-compatible values.
     extensions: Dict[str, Any] = field(default_factory=dict)
+    # Input given with `Agent.steer` that the run has not reached yet.
+    pending: List[UserMem] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         saved = {
@@ -34,6 +37,8 @@ class Session:
         }
         if self.extensions:  # Optional key: absent for sessions that use no extension.
             saved["extensions"] = copy.deepcopy(self.extensions)
+        if self.pending:  # Optional key, as above.
+            saved["pending"] = [encode(memory) for memory in self.pending]
         return saved
 
     @classmethod
@@ -48,6 +53,7 @@ class Session:
             outcome=value.get("outcome"),
             task=copy.deepcopy(value.get("task", {})),
             extensions=copy.deepcopy(value.get("extensions", {})),
+            pending=[decode(raw) for raw in value.get("pending", [])],
         )
 
     def reset(self) -> None:

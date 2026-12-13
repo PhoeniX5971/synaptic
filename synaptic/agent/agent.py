@@ -127,6 +127,8 @@ class Agent(AgentStream, _execution.AgentExecution):
             while step:
                 if step[0] == "model":
                     reply: Any = (self._invoke(step[1], abort, kwargs), True)
+                elif step[0] == "emit":
+                    reply = self.events.emit(*step[1:])
                 else:
                     try:
                         if step[0] == "resume":

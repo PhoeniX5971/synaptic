@@ -584,6 +584,24 @@ before out-of-context ones, which does not affect what is prunable.
   fresh retry allowance. `_start` returns to the primary model when fallbacks are set.
   A model already owned by the current run may be switched to.
 
+## Steering
+
+- `Agent.steer(message, role="user", *, images=None, audio=None)` appends a `UserMem`
+  to `Session.pending` and returns; it never touches the model or history itself, so it
+  is safe from another task or thread. It raises `NotRunning` (a `RuntimeError`) unless
+  the session state is `running`; a paused session is not running.
+- The loop moves pending input into history, in order, at every turn boundary: before
+  the cancellation-checked budget check and model call of each turn, and once before
+  the prompt at run start. While a resumed tool call is being settled nothing is added
+  until the following turn. It then asks the driver to emit `steer_applied(count)`.
+- A response without tool calls does not end the run while input is pending; the next
+  turn counts against `max_turns`. A run ended by a tool-requested result, an error,
+  cancellation or exhaustion leaves the input pending.
+- `Session.to_dict()` writes `pending` only when non-empty (session version 1), in the
+  history entry encoding; `from_dict` restores it.
+- Ledger and journal record `steer` (`prompt`, `role`), distinct from `input`, so replay
+  does not take steered text for a run's prompt. Replay does not reproduce steering.
+
 ## Pause and resume
 
 - `Pause(prompt, **data)` derives from `BaseException`. Raised from an executor or a

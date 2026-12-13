@@ -290,3 +290,11 @@ first output. Agents do not retry unless given `retry=`.
 - No action needed: replies from Claude, Gemini and Vertex may carry new `extensions`
   entries (`claude_blocks`, `gemini_thought_signatures`, `vertex_thought_signatures`).
   Keep them when storing history yourself; tool use with reasoning depends on them.
+
+## Steering
+
+- New: `agent.steer(...)`, `NotRunning`, the `steer_applied` event, the `steer` ledger
+  and journal kind, and `Session.pending` with an optional `pending` key in saved
+  sessions. Nothing changes for code that does not steer.
+- The loop generator can yield an `("emit", event, *args)` step; custom drivers of
+  `synaptic.agent._loop.turns` (private) must deliver it.

@@ -27,6 +27,7 @@ Every entry has `seq`, `at` (UTC ISO time), `kind` and `session_id`.
 | `tool_start` | `call_id`, `name`, `args` |
 | `tool_end` | `call_id`, `name`, `result` or `error`, `latency_ms` |
 | `tool_error` | `call_id`, `name`, `error`, `latency_ms` (the tool raised and the run ended) |
+| `steer` | `prompt`, `role` (input added with `agent.steer`; not replayed) |
 | `retry` | `attempt`, `error`, `pause` (a model call is about to be repeated) |
 | `paused`, `resumed` | the tool call a run is waiting on (`call_id`, `name`, `prompt`, `data`); the answer being applied (`call_id`, `approve`) |
 | `fallback` | `source`, `target`, `error`, `detail` (the run moved to a fallback model) |

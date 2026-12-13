@@ -84,6 +84,8 @@ class AgentStream(AgentControl):
                     finally:
                         await model_step.aclose()
                     reply = holder[0]
+                elif step[0] == "emit":
+                    reply = await self.events.aemit(*step[1:])
                 else:
                     try:
                         if step[0] == "resume":
