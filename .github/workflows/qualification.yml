@@ -16,8 +16,6 @@ jobs:
       fail-fast: false
       matrix:
         python: ["3.11.14", "3.12.12"]
-    env:
-      UV_CACHE_DIR: ${{ runner.temp }}/synaptic-uv-cache
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -26,6 +24,8 @@ jobs:
         with:
           version: "0.12.10"
           enable-cache: false
+      - name: Keep the uv cache in the runner temp directory
+        run: echo "UV_CACHE_DIR=$RUNNER_TEMP/synaptic-uv-cache" >> "$GITHUB_ENV"
       - name: Install frozen development environment
         run: uv sync --frozen --all-extras --python ${{ matrix.python }}
       - name: Runtime and full-package typing gate
@@ -33,8 +33,6 @@ jobs:
   linux-python313:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    env:
-      UV_CACHE_DIR: ${{ runner.temp }}/synaptic-uv-cache
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -43,6 +41,8 @@ jobs:
         with:
           version: "0.12.10"
           enable-cache: false
+      - name: Keep the uv cache in the runner temp directory
+        run: echo "UV_CACHE_DIR=$RUNNER_TEMP/synaptic-uv-cache" >> "$GITHUB_ENV"
       - name: Install frozen development environment
         run: uv sync --frozen --all-extras --python 3.13.8
       - name: Runtime and full-package typing gate

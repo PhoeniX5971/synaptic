@@ -75,9 +75,9 @@ class VertexAdapter(BaseModel):
 
             if isinstance(decl, dict):
                 decl = FunctionDeclaration(
-                    name=decl.get("name"),
+                    name=decl.get("name") or tool.name,
                     description=decl.get("description"),
-                    parameters=decl.get("parameters"),
+                    parameters=decl.get("parameters") or {"type": "object", "properties": {}},
                 )
 
             all_declarations.append(decl)

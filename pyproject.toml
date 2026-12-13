@@ -44,10 +44,10 @@ testpaths = ["tests"]
 
 [tool.uv]
 constraint-dependencies = [
-  "mcp==1.30.0", "openai==2.16.0", "anthropic==0.84.0",
-  "google-genai==1.61.0", "google-cloud-aiplatform==1.71.1",
-  "together==2.2.0", "xai-sdk==1.8.1", "pydantic==2.12.5",
-  "jsonschema==4.26.0", "httpx==0.28.1", "anyio==4.12.1",
+  "mcp==1.30.0", "openai==2.54.0", "anthropic==0.125.0",
+  "google-genai==1.75.0", "google-cloud-aiplatform==1.165.1",
+  "together==2.42.0", "xai-sdk==1.21.0", "pydantic==2.14.4",
+  "jsonschema==4.26.0", "httpx==0.29.0", "anyio==4.16.0",
 ]
 
 [tool.mypy]
@@ -59,4 +59,9 @@ warn_unused_ignores = true
 # These pinned SDKs ship no py.typed marker. Only their import boundary is untyped.
 [[tool.mypy.overrides]]
 module = ["vertexai", "vertexai.*", "xai_sdk", "xai_sdk.*"]
+ignore_missing_imports = true
+
+# Pillow is an optional, lazily imported convenience for xAI image inputs.
+[[tool.mypy.overrides]]
+module = ["PIL", "PIL.*"]
 ignore_missing_imports = true

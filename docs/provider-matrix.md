@@ -8,14 +8,14 @@ by Model before dispatch. Select the appropriate model and provider configuratio
 
 | Adapter | Extra / measured SDK | Images | Audio | Async stream | Call IDs / structured behavior |
 | --- | --- | --- | --- | --- | --- |
-| OpenAI | openai / 2.16.0 | yes | yes | native Chat Completions | native; JSON Schema |
-| DeepSeek | deepseek / openai 2.16.0 | no | no | native Chat Completions | native; JSON object |
-| Universal OpenAI | openai / 2.16.0 | transport supports | transport supports | native Chat Completions | native; JSON object; endpoint decides support |
-| Claude | claude / anthropic 0.84.0 | yes | no | native message events | native; forced structured-output tool |
-| Gemini | gemini / google-genai 1.61.0 | yes | yes | native | native when supplied; generated otherwise; response schema |
-| Vertex | vertex / google-cloud-aiplatform 1.71.1 | no | yes | native generate_content_async | local stable IDs; response schema/JSON MIME |
-| Together | together / 2.2.0 | transport supports | transport supports | native AsyncTogether | native; JSON object |
-| xAI | xai / 1.8.1 | yes | no | native gRPC | native; JSON Schema |
+| OpenAI | openai / 2.54.0 | yes | yes | native Chat Completions | native; JSON Schema |
+| DeepSeek | deepseek / openai 2.54.0 | no | no | native Chat Completions | native; JSON object |
+| Universal OpenAI | openai / 2.54.0 | transport supports | transport supports | native Chat Completions | native; JSON object; endpoint decides support |
+| Claude | claude / anthropic 0.125.0 | yes | no | native message events | native; forced structured-output tool |
+| Gemini | gemini / google-genai 1.75.0 | yes | yes | native | native when supplied; generated otherwise; response schema |
+| Vertex | vertex / google-cloud-aiplatform 1.165.1 | no | yes | native generate_content_async | local stable IDs; response schema/JSON MIME |
+| Together | together / 2.42.0 | transport supports | transport supports | native AsyncTogether | native; JSON object |
+| xAI | xai / 1.21.0 | yes | no | native gRPC | native; JSON Schema |
 
 Constructor max_tokens and per-call overrides are forwarded on sync/async paths.
 Chat providers preserve native IDs across history; Vertex's measured legacy API has

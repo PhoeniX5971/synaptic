@@ -33,7 +33,8 @@ def infer(function, descriptions):
             function.__name__ + "Arguments", __config__=ConfigDict(extra="forbid"), **fields
         )
         schema = model.model_json_schema()
-        output = TypeAdapter(hints["return"]) if "return" in hints else None
+        returned: Any = hints.get("return")
+        output = TypeAdapter(returned) if "return" in hints else None
         if output:
             output.json_schema()
     except Exception as exc:

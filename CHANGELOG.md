@@ -2,6 +2,8 @@
 
 ## Unreleased — integration qualification
 
+- Measured SDK versions moved to the newest releases inside the supported ranges (openai 2.54, anthropic 0.125, google-genai 1.75, google-cloud-aiplatform 1.165, together 2.42, xai-sdk 1.21, pydantic 2.14, httpx 0.29).
+- CI workflow no longer uses the `runner` context in job-level `env`, which made GitHub reject the file.
 - Token counts are consistent across providers: `reasoning_tokens` added, `output_tokens` always includes reasoning, and Together streams report usage by default.
 - Together streams through the SDK's native `AsyncTogether` client; the background-thread bridge is removed.
 - `History.from_exchanges(pairs, room=N)` rebuilds a history from saved question/answer pairs.

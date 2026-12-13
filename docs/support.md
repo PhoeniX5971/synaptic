@@ -20,6 +20,15 @@ uv run --frozen --all-extras python scripts/check_release.py
 The tracked CI workflow has not completed a run on GitHub (it currently fails at
 startup), so these results are local only.
 
+**Dependency versions.** The versions in `uv.lock` are the ones measured: openai 2.54,
+anthropic 0.125, google-genai 1.75, google-cloud-aiplatform 1.165, together 2.42,
+xai-sdk 1.21, mcp 1.30, pydantic 2.14, httpx 0.29. The extras allow a range below each
+SDK's next major version. Newer majors exist for most of them (openai 3, anthropic 1 and
+2, google-genai 2 and 3, google-cloud-aiplatform 2, together 3, mcp 2) and are **not
+supported yet**: in a trial the provider adapters mostly worked, but the MCP 2 client
+API differs and breaks Synaptic's MCP error handling. A project that needs one of those
+majors cannot install the matching Synaptic extra today.
+
 Not measured: Windows, macOS, other interpreters, SDK versions outside `uv.lock`, and
 live provider services. Provider adapters are verified against the pinned SDK types
 and recorded HTTP fixtures; a provider or model may support less than its adapter.
