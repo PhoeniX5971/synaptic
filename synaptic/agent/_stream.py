@@ -114,6 +114,8 @@ class AgentStream(AgentControl):
             except BaseException as error:
                 # Only a call that produced nothing may be repeated; output is never replayed.
                 pause = self._retry_pause(error, emitted, attempt, started)
+                if pause is None and not emitted and self._fall_back(error):
+                    pause, attempt, started = 0.0, -1, time.monotonic()
                 if pause is None:
                     if emitted:  # Nothing arrived: leave history clean, as run() does.
                         partial = completion.memory(created)

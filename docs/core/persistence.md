@@ -69,6 +69,7 @@ synaptic.persist("runs.db", strict=True, chunks=True, context="full", secrets=[A
 - `snapshots` (default `True`): save the session at the end of each agent run.
 - `strict` (default `False`): a failed write warns and the run continues. With `True` it
   raises `JournalError` and the run fails, for when a missing record is unacceptable.
+- `prices`: a `Prices` table; adds `cost` to every `model_response` and to `usage()`.
 - `secrets`: strings blanked out wherever they appear. Fields whose names look like
   credentials (`api_key`, `authorization`, `password`, `token`, ...) are always redacted.
 - `redact`: your own function applied to every entry before it is stored.

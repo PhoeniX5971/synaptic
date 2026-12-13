@@ -31,6 +31,7 @@ class Journal:
     retry_after: after a failed write, skip writing for this many seconds (entries are
         counted in `dropped`), so a store that fails slowly cannot stall every step.
     buffered: write on a background thread (see `Buffered`); the run never waits.
+    prices: a `synaptic.Prices` table; adds `cost` to model responses and to `usage()`.
     secrets / redact: strings to blank out, and a function applied to every entry.
     """
 
@@ -48,6 +49,7 @@ class Journal:
         on_error: Optional[Callable[[BaseException, Entry], Any]] = None,
         retry_after: Optional[float] = None,
         buffered: bool = False,
+        prices: Any = None,
     ) -> None:
         if context not in ("summary", "full"):
             raise ValueError("context must be summary or full")
@@ -57,7 +59,7 @@ class Journal:
         if strict and isinstance(opened, Buffered):
             raise ValueError("strict needs a store that writes immediately, not a buffered one")
         self.store: Store = opened
-        self.on_error, self.retry_after = on_error, retry_after
+        self.on_error, self.retry_after, self.prices = on_error, retry_after, prices
         self.dropped, self._paused_until = 0, 0.0
         self.payloads, self.chunks, self.context = payloads, chunks, context
         self.snapshots, self.strict = snapshots, strict

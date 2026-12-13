@@ -13,7 +13,7 @@ def usage(entries: Iterable[Entry]) -> dict[str, Any]:
     total = {
         "runs": 0, "model_calls": 0, "model_errors": 0, "retries": 0,
         "input_tokens": 0, "output_tokens": 0, "reasoning_tokens": 0,
-        "cached_tokens": 0, "cache_write_tokens": 0, "model_ms": 0,
+        "cached_tokens": 0, "cache_write_tokens": 0, "cost": 0.0, "model_ms": 0,
         "tool_calls": 0, "tool_errors": 0, "tool_ms": 0,
     }
     for entry in entries:
@@ -25,6 +25,7 @@ def usage(entries: Iterable[Entry]) -> dict[str, Any]:
             for name in TOKENS:
                 total[name] += entry.get(name) or 0
             total["model_ms"] += entry.get("latency_ms") or 0
+            total["cost"] += entry.get("cost") or 0.0
         elif kind == "model_error":
             total["model_errors"] += 1
             total["model_ms"] += entry.get("latency_ms") or 0

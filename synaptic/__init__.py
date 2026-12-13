@@ -26,6 +26,9 @@ from .core.invocation import Executor, Invocation, LocalExecutor
 from .run.scheduling import ThreadScheduler
 from .run.ledger import Ledger
 from .journal import Journal, JournalError, persist
+from .pricing import Price, Prices
+from .agent.budget import Budget
+from .agent.session import BudgetExceeded
 
 
 def __getattr__(name):
@@ -77,6 +80,10 @@ __all__ = [
     "Journal",
     "JournalError",
     "persist",
+    "Price",
+    "Prices",
+    "Budget",
+    "BudgetExceeded",
     "MCPHub",
     "StdioMCPServer",
     "HttpMCPServer",

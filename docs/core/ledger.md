@@ -28,8 +28,9 @@ Every entry has `seq`, `at` (UTC ISO time), `kind` and `session_id`.
 | `tool_end` | `call_id`, `name`, `result` or `error`, `latency_ms` |
 | `tool_error` | `call_id`, `name`, `error`, `latency_ms` (the tool raised and the run ended) |
 | `retry` | `attempt`, `error`, `pause` (a model call is about to be repeated) |
+| `fallback` | `source`, `target`, `error`, `detail` (the run moved to a fallback model) |
 | `final` | `name`, `output` (the run ended through a final tool) |
-| `run_end` | `outcome` (`completed`, `failed`, `cancelled`, `exhausted`), plus `error` and `detail` when it did not complete |
+| `run_end` | `outcome` (`completed`, `failed`, `cancelled`, `exhausted`), `spent` (the run's totals), plus `error` and `detail` when it did not complete |
 
 Entries are copies: editing what `ledger.entries` returns does not change the record.
 A tool that raises has `tool_start` then `tool_error`; the run ends `failed`. `input`

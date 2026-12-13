@@ -45,9 +45,11 @@ def chunk(journal: Optional[Journal], call_id: str, text: str) -> None:
         journal.record("model_chunk", model_call_id=call_id, text=text)
 
 
-def response(journal: Optional[Journal], call_id, memory, started, first=None) -> None:
+def response(journal: Optional[Journal], call_id, memory, started, first=None, model=None) -> None:
     if journal is None:
         return
+    name = getattr(model, "model", None)
+    cost = journal.prices.cost(name, memory) if journal.prices is not None else None
     journal.record(
         "model_response",
         model_call_id=call_id,
@@ -58,6 +60,8 @@ def response(journal: Optional[Journal], call_id, memory, started, first=None) -
         reasoning_tokens=memory.reasoning_tokens,
         cached_tokens=memory.cached_tokens,
         cache_write_tokens=memory.cache_write_tokens,
+        model=name,
+        cost=cost,
         finish_reason=memory.finish_reason,
         latency_ms=int((time.monotonic() - started) * 1000),
         first_chunk_ms=None if first is None else int((first - started) * 1000),

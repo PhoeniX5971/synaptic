@@ -568,3 +568,18 @@ before out-of-context ones, which does not affect what is prunable.
   `messages.create` accepts it (SDK 2 removed it).
 - tests/test_sdk_signatures.py asserts that every argument each adapter sends is
   accepted by the installed SDK method.
+
+## Cost, budgets and fallback
+
+- `Price.cost` charges `input - cached - cache_write` at the input rate, cached and
+  written tokens at their own rates (defaulting to input), and output at the output
+  rate, per million. `Prices.price` picks the longest key the model name starts with.
+- `agent.spent` is reset at run start and updated after each model response and tool
+  batch; cost uses the budget's prices, else the journal's. `run_end` carries `spent`.
+- `Budget.check` runs before each model call and after each step's accounting, raising
+  `BudgetExceeded` (outcome `exhausted`). The in-flight step is never interrupted.
+- Fallback applies where retry applies: a model call that raised an `Exception` other
+  than `ValueError`/`TypeError` before any chunk, after `_retry_pause` declined. The
+  agent switches with the handoff mechanism, rebinds tools and repeats the call with a
+  fresh retry allowance. `_start` returns to the primary model when fallbacks are set.
+  A model already owned by the current run may be switched to.

@@ -27,6 +27,9 @@ Agent(
 - `ledger`: a `Ledger` that records every run (see ledger guide).
 - `context`: function choosing what each model call sees (see Context below).
 - `tool_errors`: `"raise"` (default) or `"return"` (see Tool failures below).
+- `budget`: a `Budget` limiting tokens, cost, time or tool calls for each run.
+- `fallbacks`: models to continue on if a model call fails.
+- `retry`, `journal`: see the retry policy and persistence guides.
 
 - `model`: configured `Model`.
 - `session`: `Session` with isolated history and state.
@@ -205,3 +208,43 @@ errors. Returning does not mean nothing happened: the tool may have acted before
 
 `Agent(model, retry=RetryPolicy(...))` repeats a model call that failed before
 producing any output. See [retry policy](../retry-policy.md).
+
+## Budgets
+
+`max_turns` limits how many times the model is called. A `Budget` limits what a run
+actually uses:
+
+```python
+from synaptic import Budget, BudgetExceeded
+
+agent = Agent(model, tools=tools, budget=Budget(max_tokens=200_000, max_cost=0.50,
+                                                max_seconds=120, max_tool_calls=40, prices=prices))
+try:
+    agent.run("...")
+except BudgetExceeded as error:
+    print(error, agent.spent)
+```
+
+Limits are checked before each model call and after each batch of tool calls. The step
+in progress always finishes, so a run can go over by one step; it is never cut off
+mid-call. `agent.spent` holds the current run's totals whether or not a budget is set:
+model and tool calls, input, output and cached tokens, seconds, and cost when prices are
+known (from the budget or the journal).
+
+## Fallback models
+
+```python
+agent = Agent(primary, tools=tools, fallbacks=[backup, last_resort],
+              retry=RetryPolicy(retries=2))
+```
+
+If a model call fails before producing any output, and retries (if configured) are used
+up, the run moves to the next fallback model and repeats that call. Session, history,
+tools and task carry over, exactly as with `handoff`. A `fallback` event
+(`source, target`) fires and the ledger and journal record it.
+
+- A failure after output has started is not retried or moved: output is never replayed.
+- `ValueError` and `TypeError` do not trigger a fallback; they mean the request itself
+  is wrong, and another model would fail the same way.
+- Every run starts on the primary model again, so one failed call per run is the cost of
+  a long outage. Use `agent.handoff(model)` to move for good.

@@ -19,12 +19,14 @@ def turns(agent, prompt, role, images=None, audio=None, abort=None):
     retries, agent._final = 0, None
     for _ in range(agent.max_turns):
         check_cancelled(abort)
+        agent._check_budget()
         agent._prepare_turn()
         memory, final_seen = yield ("model", role)
         agent.session.history.add(memory)
         agent.pending_calls = tuple(memory.tool_calls)
         yield ("tools", memory)
         role = "user"
+        agent._spend(memory, len(memory.tool_calls))
         if agent._conclude(memory):  # A tool asked to end the run with a result.
             return memory
         if memory.tool_calls:

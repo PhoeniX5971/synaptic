@@ -269,3 +269,10 @@ first output. Agents do not retry unless given `retry=`.
 - **Fix:** with Anthropic SDK 2 the Claude adapter failed on every call
   (`unexpected keyword argument 'temperature'`), because that SDK removed the sampling
   parameters. `temperature` is no longer sent on SDK 2; on earlier SDKs it still is.
+
+## Cost, budgets and fallback
+
+- New and opt-in: `Price`, `Prices`, `Budget`, `Agent(budget=, fallbacks=)`,
+  `Journal(prices=)`, `agent.spent`. `BudgetExceeded` is exported from `synaptic`.
+- Ledger and journal `run_end` entries gain `spent`; journal `model_response` entries
+  gain `model` and `cost`.

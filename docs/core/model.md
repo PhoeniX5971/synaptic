@@ -121,6 +121,29 @@ by default shows the todo list as a trailing message for this reason. Anthropic 
 cache reads and writes outside its own input figure; Synaptic adds them back so
 `input_tokens` means the same thing everywhere.
 
+## Cost
+
+Synaptic turns token counts into money with a price table you supply (prices change too
+often to ship with the library). Rates are per million tokens:
+
+```python
+from synaptic import Price, Prices
+
+prices = Prices({
+    "gpt-4o-mini": Price(input=0.15, output=0.60, cached_input=0.075),
+    "claude-sonnet": Price(input=3.0, output=15.0, cached_input=0.30, cache_write=3.75),
+})
+prices.cost("gpt-4o-mini", response)        # cost of one response, or None if unpriced
+prices.total(ledger.of("model"))            # cost of a recorded run
+```
+
+A model name matches the longest table key it starts with, so dated model versions use
+their family's price. Cached and cache-write rates default to the input rate. Reasoning
+tokens are part of `output_tokens` and are charged at the output rate.
+
+Pass the table to `Journal(prices=...)` to store `cost` on every model response and get
+it in `journal.usage()`, or to a `Budget` to cap what a run may spend.
+
 ## Streaming
 
 ```python

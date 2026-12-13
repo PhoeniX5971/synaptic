@@ -2,6 +2,7 @@
 
 ## Unreleased — integration qualification
 
+- Cost accounting (`Price`, `Prices`, `Journal(prices=)`), run budgets (`Budget`, `agent.spent`) and automatic fallback models (`Agent(fallbacks=)`).
 - Prompt caching for every provider: `Model(prompt_cache=)` requests it where needed (Claude cache points, OpenAI cache key, xAI conversation ID) and `cached_tokens` / `cache_write_tokens` are reported everywhere.
 - Fixed: the Claude adapter failed on every call with Anthropic SDK 2, which removed `temperature`.
 - Journal: `Buffered` background writing (also for stores with async methods), `on_error` and `retry_after` so a failing store never stalls a run.

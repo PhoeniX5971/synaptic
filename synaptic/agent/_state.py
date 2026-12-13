@@ -68,7 +68,10 @@ class AgentState:
             except Exception as error:
                 pause = self._retry_pause(error, False, attempt, started)
                 if pause is None:
-                    raise
+                    if not self._fall_back(error):
+                        raise
+                    started, attempt = time.monotonic(), 0
+                    continue
                 time.sleep(pause)
                 attempt += 1
 
@@ -103,6 +106,9 @@ class AgentState:
         )
         kind = "tool_result" if "result" in result else "tool_error"
         _journal.record(kind, self, **{**result, "latency_ms": latency_ms})
+
+    def _fall_back(self, error: BaseException) -> bool:
+        raise NotImplementedError
 
     def _retain_generation_error(self):
         partial = getattr(self.model, "last_response", None)

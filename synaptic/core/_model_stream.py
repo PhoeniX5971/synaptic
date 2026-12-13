@@ -108,7 +108,7 @@ async def astream(
         )
 
     final_mem = completion.memory(created)
-    _journal.response(journal, call_id, final_mem, t0, first)
+    _journal.response(journal, call_id, final_mem, t0, first, model)
     remember(model, final_mem, _automem, prompt, role, created, images, audio, t0)
     with ExecutionState(final_mem, abort), _journal.using(journal):
         check_cancelled(abort)

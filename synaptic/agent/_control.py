@@ -4,6 +4,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from ..core.base import Memory
 from ..core.tool import Tool
+from ..core._ownership import current_owner
 from ..logging import _bus
 from ..signal.collector import SignalMode, needs_text_mode
 from ..signal.dsl import build_dsl_instructions
@@ -63,7 +64,8 @@ class AgentControl(AgentExtensible):
             history.compiler = projected
 
     def _switch(self, target) -> None:
-        if getattr(target, "_operation_owner", None) is not None:
+        owner = getattr(target, "_operation_owner", None)
+        if owner is not None and owner != current_owner():  # In use by someone else's run.
             raise RuntimeError("Cannot hand off to an active Model")
         self._claim(target)
         previous, tools = self.model, list(self._registry.all().values())

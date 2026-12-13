@@ -76,7 +76,7 @@ def invoke(
         _journal.failure(journal, call_id, error, t0)
         raise
     _attempt.observe(model)
-    _journal.response(journal, call_id, memory, t0)
+    _journal.response(journal, call_id, memory, t0, model=model)
 
     if _bus.active():
         _bus.emit(

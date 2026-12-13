@@ -40,6 +40,8 @@ class Agent(AgentStream, _execution.AgentExecution):
         extensions=None,
         retry=None,
         journal=None,
+        budget=None,
+        fallbacks=None,
     ) -> None:
         if getattr(model, "_operation_owner", None) is not None:
             raise RuntimeError("Cannot attach an Agent to an active Model")
@@ -75,7 +77,11 @@ class Agent(AgentStream, _execution.AgentExecution):
             raise ValueError("tool_errors must be raise or return")
         self.context, self.tool_errors = context, tool_errors
         self.extensions, self._outbox, self.retry = tuple(extensions or ()), [], retry
-        self.journal = journal
+        self.journal, self.budget = journal, budget
+        self._primary, self.fallbacks = model, tuple(fallbacks or ())
+        for other in self.fallbacks:
+            if needs_text_mode(other.provider, signal_mode) != self._text_mode:
+                raise ValueError("Fallback models must use the same signal mode")
         for extension in self.extensions:
             extension.attach(self)
         if self.extensions and self._text_mode:
