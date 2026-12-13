@@ -7,6 +7,7 @@ What Synaptic has been measured on, and the limits you should plan around.
 | Check | Environment | Result |
 | --- | --- | --- |
 | Lint, full-package typing, test suite | CPython 3.11, 3.12, 3.13 and 3.14 on Linux x86_64 | passing |
+| Lint, full-package typing, test suite | CPython 3.13 on macOS 15 (arm64) and Windows Server 2025, in CI | passing |
 | Wheel/sdist build, isolated installs for core and every optional extra, installed-consumer typing | CPython 3.13 on Linux x86_64 | passing |
 
 Reproduce with:
@@ -18,10 +19,8 @@ uv run --frozen --all-extras python scripts/check_release.py
 ```
 
 The tracked CI workflow runs the same checks on GitHub for every push: Linux on
-CPython 3.11, 3.12, 3.13 (with the release check) and 3.14, plus macOS and Windows as
-non-gating jobs. Linux and macOS pass. Windows passes all but timing-sensitive test
-assertions that have been loosened; treat Windows as close but not yet confirmed until a
-fully green run.
+CPython 3.11, 3.12, 3.13 (with the release check) and 3.14, plus macOS and Windows on
+CPython 3.13. All of these pass.
 
 **Dependency versions.** Each extra allows two major versions of its SDK, and both
 ends have been measured with the same code:
@@ -40,7 +39,7 @@ Versions between those points are not measured. google-genai 3 is outside the al
 range: Google's own Vertex SDK requires google-genai below 3, so the two cannot be
 installed together.
 
-Not measured: Windows beyond the CI job above, other interpreters, SDK versions outside `uv.lock`, and
+Not measured: other interpreters, installs and packaging on macOS and Windows, SDK versions outside `uv.lock`, and
 live provider services. Provider adapters are verified against the pinned SDK types
 and recorded HTTP fixtures; a provider or model may support less than its adapter.
 Package version ranges are not a support claim.

@@ -14,8 +14,7 @@ pip install -e ".[openai]"
 
 Python 3.11+ is the declared floor. The test and typing gate passes on CPython 3.11,
 3.12, 3.13 and 3.14 on Linux x86_64 with the pinned SDKs; installs are checked on 3.13.
-CI also passes on macOS; Windows is close but not yet fully green. Live provider
-services are unmeasured.
+CI also passes on macOS and Windows. Live provider services are unmeasured.
 Core installation (`pip install -e .`) includes no provider SDKs.
 Choose extras: `openai`, `deepseek`, `claude`, `gemini`, `vertex`, `together`, `xai`,
 `mcp`, or `all`. Pass credentials explicitly or configure the chosen SDK environment;

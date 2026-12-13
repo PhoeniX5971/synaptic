@@ -30,8 +30,7 @@ Maintainer checklist:
    through their chosen release channel and verifies the resulting installed artifacts.
 
 Current CI selects Ubuntu 24.04, CPython 3.13.8 and uv 0.12.10, plus a test-and-typing
-matrix on CPython 3.11.14, 3.12.12 and 3.14.10, and a non-gating job on macOS and
-Windows. Until 2026-12-13 every remote run failed at startup because the file used the
+matrix on CPython 3.11.14, 3.12.12 and 3.14.10, and a job on macOS and Windows. Until 2026-12-13 every remote run failed at startup because the file used the
 `runner` context in job-level `env`; that is corrected and runs now complete. It uses read-only repository
 permissions, no provider credentials and immutable action commits. The pinned upstream
 releases are [checkout v6.0.2](https://github.com/actions/checkout/releases/tag/v6.0.2) and

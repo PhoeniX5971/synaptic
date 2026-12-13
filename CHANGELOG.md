@@ -2,6 +2,7 @@
 
 ## Unreleased — integration qualification
 
+- CI passes on Linux (CPython 3.11 to 3.14), macOS and Windows.
 - Supports the next major of every SDK (openai 3, anthropic 2, google-genai 2, google-cloud-aiplatform 2, together 3, mcp 2) alongside the previous one; MCP client ported to work on SDK 1 and 2.
 - A finished session accepts a follow-up run without `reset()`.
 - Verified on CPython 3.14; CI adds 3.14 and non-gating macOS and Windows jobs; calls deprecated in 3.14 replaced.

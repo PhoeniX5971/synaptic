@@ -50,11 +50,9 @@ jobs:
         run: uv run --frozen --all-extras python scripts/check_quality.py
       - name: Distributions and installed consumer checks
         run: uv run --frozen --all-extras python scripts/check_release.py
-  # Other operating systems are measured but do not gate the workflow until they have
-  # passed at least once: support for them is not claimed yet.
+  # macOS and Windows gate the workflow: both first passed on 2026-12-13.
   other-platforms:
     runs-on: ${{ matrix.os }}
-    continue-on-error: true
     timeout-minutes: 30
     strategy:
       fail-fast: false
