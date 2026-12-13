@@ -17,7 +17,7 @@ from ._lifecycle import advance
 from ._pause import settle
 from ._loop import turns
 
-Permission = Callable[[str, dict], bool]
+Permission = Callable[..., Any]  # (name, args[, call_id]) -> bool | Approval, or awaitable
 
 
 class Agent(AgentStream, _execution.AgentExecution):

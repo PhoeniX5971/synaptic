@@ -2,6 +2,7 @@ from .agent import Agent
 from .events import EventBus
 from .session import Session
 from ._steer import NotRunning
+from .approval import Approval
 from ._delegate import subagent
 from ._extend import Extension
 from .final import FinalAnswer
@@ -13,6 +14,7 @@ __all__ = [
     "EventBus",
     "Session",
     "NotRunning",
+    "Approval",
     "subagent",
     "Extension",
     "FinalAnswer",

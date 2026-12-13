@@ -298,3 +298,10 @@ first output. Agents do not retry unless given `retry=`.
   sessions. Nothing changes for code that does not steer.
 - The loop generator can yield an `("emit", event, *args)` step; custom drivers of
   `synaptic.agent._loop.turns` (private) must deliver it.
+
+## Approvals
+
+- New and optional: `Approval`, the `approval_requested` / `approval_resolved` events
+  and the `approval` journal kind. Bool callbacks are unchanged.
+- A permission callback that accepts `**kwargs` or a `call_id` parameter now receives
+  `call_id`.

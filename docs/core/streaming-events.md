@@ -64,6 +64,8 @@ Async handlers are supported by `aemit`, which `Agent.arun` uses.
 - `text_delta`: streamed text from `Agent.astream` and `Agent.arun`.
 - `reasoning_delta`: streamed reasoning (thinking) text, when the provider returns it.
 - `tool_start`: before a tool runs.
+- `approval_requested`: a permission callback is about to be asked about a call.
+- `approval_resolved`: it answered; receives the call and the `Approval`.
 - `tool_end`: after a tool result or error. The observer's `result` copy carries
   `latency_ms`: executor time only, excluding policy and observer time (0 when denied).
 - `steer_applied`: input given with `agent.steer` was added to the conversation; receives

@@ -3,12 +3,15 @@
 import copy
 import inspect
 import time
+from dataclasses import replace
 
 from ..core._awaitables import require_sync
 from ..core._execution_state import admit, check_cancelled
 from ..core.invocation import LocalExecutor
 from ..journal._journal import record as _record
 from ..logging import _bus
+from ..core.tool import ToolCall
+from .approval import verdict, wants_call_id
 
 
 def prepare(agent, call):
@@ -28,7 +31,36 @@ def permitted(agent, invocation):
         if getattr(agent, "policy_required", False):
             raise PermissionError("An execution policy is required")
         return True
-    return policy(invocation.name, invocation.arguments)
+    extra = {"call_id": invocation.call_id} if wants_call_id(policy) else {}
+    return policy(invocation.name, invocation.arguments, **extra)
+
+
+def _reviewed(agent, call, invocation):
+    """Ask the policy about one call: (invocation, arguments to run) or (None, receipt).
+
+    Events and the journal entry surround the decision only when a policy exists and a
+    reviewer has not already approved this exact call.
+    """
+    asked = agent.permission is not None and call.id not in getattr(agent, "_approved", ())
+    if asked:
+        yield "emit", "approval_requested", (copy.deepcopy(call),)
+    decision = verdict((yield "permit", invocation))
+    if asked:
+        edited = decision.allow and decision.args is not None
+        _record("approval", agent, call_id=call.id, name=call.name, allow=decision.allow,
+                reason=decision.reason, **({"args": decision.args} if edited else {}))
+        yield "emit", "approval_resolved", (copy.deepcopy(call), decision)
+    if not decision.allow:
+        return None, {"name": call.name, "call_id": call.id, "error": decision.denial}
+    if decision.args is None:
+        return invocation, call.args
+    try:  # Edited arguments get the same validation as the model's own.
+        edited_call = ToolCall(call.name, decision.args, id=call.id)
+        invocation = replace(prepare(agent, edited_call), _dispatch=invocation._dispatch)
+    except Exception as error:
+        text = f"Edited arguments rejected: {type(error).__name__}: {error}"
+        return None, {"name": call.name, "call_id": call.id, "error": text}
+    return invocation, decision.args
 
 
 def execute(agent, call, state=None, abort=None):
@@ -71,13 +103,13 @@ def _steps(agent, call, state=None, abort=None):
         invocation = state.bind(invocation)
     yield "emit", "tool_start", (copy.deepcopy(call),)
     check_cancelled(abort)
-    allowed = yield "permit", invocation
+    invocation, outcome = yield from _reviewed(agent, call, invocation)
     check_cancelled(abort)
-    if not allowed:
-        return {"name": call.name, "call_id": call.id, "error": "Permission denied"}, 0, "denied"
+    if invocation is None:
+        return outcome, 0, "denied"
     executor = getattr(agent, "executor", LocalExecutor())
     admit(executor, invocation)
-    _record("tool_call", agent, call_id=call.id, name=call.name, args=call.args)  # before it runs
+    _record("tool_call", agent, call_id=call.id, name=call.name, args=outcome)  # before it runs
     start = time.monotonic()
     try:
         with _bus.current().scope(call_id=invocation.call_id):

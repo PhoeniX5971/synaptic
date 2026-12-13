@@ -584,6 +584,23 @@ before out-of-context ones, which does not affect what is prunable.
   fresh retry allowance. `_start` returns to the primary model when fallbacks are set.
   A model already owned by the current run may be switched to.
 
+## Approvals
+
+- A permission callback may return `Approval(allow=True, reason=None, args=None)` (frozen;
+  `Approval.deny(reason)`, `Approval.edit(args, reason=None)`); any other value is read
+  by truthiness as before. A callback that declares `call_id` or `**kwargs` is called
+  with `call_id=`; others keep the two-argument call.
+- Denied: receipt error `Permission denied`, or `Permission denied: <reason>`; status
+  `denied`, latency 0.
+- Allowed with `args`: the call is prepared again with those arguments under the same
+  call ID and execution scope. A failure there yields the receipt error
+  `Edited arguments rejected: <Type>: <message>` with status `denied`, regardless of
+  `tool_errors`; nothing runs. The response's `tool_calls` are not rewritten.
+- `approval_requested(call)` and `approval_resolved(call, approval)` are emitted, and a
+  journal `approval` entry written, only when a callback exists and the call was not
+  already approved through `resume(approve=True)`. The journal `tool_call` entry
+  records the arguments actually executed.
+
 ## Steering
 
 - `Agent.steer(message, role="user", *, images=None, audio=None)` appends a `UserMem`

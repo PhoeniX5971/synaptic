@@ -2,6 +2,7 @@
 
 ## Unreleased — integration qualification
 
+- Structured approvals: a permission callback can return `Approval` to give the model a denial reason or run the call with edited arguments; `approval_requested` / `approval_resolved` events.
 - Steering: `agent.steer(message)` gives a running agent more input at its next turn boundary, from another task or thread; unreached input is saved with the session.
 - Tool use with provider reasoning now continues past the first turn: Claude thinking blocks and Gemini/Vertex thought signatures are kept and returned as the providers require.
 - Fixed: the Vertex adapter raised when a reply contained a function call; Vertex thought parts are now `reasoning`.

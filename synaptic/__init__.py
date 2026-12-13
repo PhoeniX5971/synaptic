@@ -30,7 +30,7 @@ from .pricing import Price, Prices
 from .agent.budget import Budget
 from .agent.session import BudgetExceeded
 from .core._execution_state import Pause
-from .agent import NotRunning
+from .agent import Approval, NotRunning
 
 
 def __getattr__(name):
@@ -88,6 +88,7 @@ __all__ = [
     "BudgetExceeded",
     "Pause",
     "NotRunning",
+    "Approval",
     "MCPHub",
     "StdioMCPServer",
     "HttpMCPServer",

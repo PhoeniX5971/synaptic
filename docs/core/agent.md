@@ -68,6 +68,29 @@ If permission returns `False`, Synaptic records:
 {"name": tool_name, "error": "Permission denied"}
 ```
 
+A callback can return an `Approval` when yes or no is not enough:
+
+```python
+from synaptic import Approval
+
+async def review(tool_name, args, call_id):          # call_id is passed if declared
+    answer = await ask_person(call_id, tool_name, args)
+    if answer.rejected:
+        return Approval.deny("Not on the production database")   # the model reads this
+    if answer.changed:
+        return Approval.edit(answer.args)             # run with these arguments instead
+    return True
+```
+
+- A denial with a reason is recorded as `"Permission denied: <reason>"`, so the model can
+  adjust instead of retrying blindly.
+- Edited arguments are validated like the model's own. If they are invalid the tool does
+  not run and the model is told the edit was rejected. The model's original call stays
+  in history as it was made; only the execution uses the edit.
+- `approval_requested(call)` fires before the callback and `approval_resolved(call,
+  approval)` after it, so an interface can show and clear a prompt.
+- "Always allow" rules and other scopes belong in your callback, not in Synaptic.
+
 ## Sessions
 
 ```python

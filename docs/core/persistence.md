@@ -38,6 +38,7 @@ Every entry has `id`, `seq`, `at` (UTC), `kind`, and the IDs that tie it to the 
 | `model_response` | a model call succeeded | `message`, `tool_calls`, `input_tokens`, `output_tokens`, `reasoning_tokens`, `finish_reason`, `latency_ms`, `first_chunk_ms` |
 | `model_error` | a model call failed | `error`, `detail`, `partial` (text received before a stream broke), `latency_ms` |
 | `model_chunk` | each streamed text piece (only with `chunks=True`) | `text` |
+| `approval` | a permission callback decided a call | `call_id`, `name`, `allow`, `reason`, `args` when edited |
 | `steer` | steered input was added to the conversation | `prompt`, `role` |
 | `retry` | a call is about to be repeated | `attempt`, `error`, `pause` |
 | `tool_call` | **before** a tool runs | `call_id`, `name`, `args` |
