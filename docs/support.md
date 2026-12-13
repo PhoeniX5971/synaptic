@@ -6,7 +6,7 @@ What Synaptic has been measured on, and the limits you should plan around.
 
 | Check | Environment | Result |
 | --- | --- | --- |
-| Lint, full-package typing, test suite | CPython 3.11, 3.12 and 3.13 on Linux x86_64 | passing |
+| Lint, full-package typing, test suite | CPython 3.11, 3.12, 3.13 and 3.14 on Linux x86_64 | passing |
 | Wheel/sdist build, isolated installs for core and every optional extra, installed-consumer typing | CPython 3.13 on Linux x86_64 | passing |
 
 Reproduce with:
@@ -17,8 +17,10 @@ uv run --frozen --all-extras python scripts/check_quality.py
 uv run --frozen --all-extras python scripts/check_release.py
 ```
 
-The tracked CI workflow has not completed a run on GitHub (it currently fails at
-startup), so these results are local only.
+The tracked CI workflow has not completed a run on GitHub yet: it failed at startup
+until a workflow-file error was corrected, and no run has confirmed the correction. These
+results are local only. The workflow also runs macOS and Windows as non-gating jobs;
+neither platform has a result yet.
 
 **Dependency versions.** The versions in `uv.lock` are the ones measured: openai 2.54,
 anthropic 0.125, google-genai 1.75, google-cloud-aiplatform 1.165, together 2.42,

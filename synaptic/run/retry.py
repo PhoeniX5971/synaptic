@@ -1,6 +1,7 @@
 """Bounded retries for safe generation; visible output and tool effects are barriers."""
 
 import asyncio
+import inspect
 import time
 from functools import wraps
 from contextlib import nullcontext
@@ -19,7 +20,7 @@ def retry(max_retries=3, delay=0.5, exceptions=(Exception,), **options):
     policy = RetryPolicy(max_retries, delay, exceptions=exceptions, **options)
 
     def decorate(function):
-        if asyncio.iscoroutinefunction(function):
+        if inspect.iscoroutinefunction(function):
 
             @wraps(function)
             async def async_wrapper(*args, **kwargs):
@@ -86,7 +87,7 @@ class Retry:
     def _wrap(self, function):
         p = self._policy
         blocked = False
-        if asyncio.iscoroutinefunction(function):
+        if inspect.iscoroutinefunction(function):
 
             async def invoke_attempt(*args, **kwargs):
                 nonlocal blocked

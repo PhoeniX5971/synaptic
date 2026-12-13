@@ -73,7 +73,7 @@ def guarded(function: F) -> F:
                     await source.aclose()
 
         return cast(F, stream_wrapper)
-    if asyncio.iscoroutinefunction(function):
+    if inspect.iscoroutinefunction(function):
 
         @wraps(function)
         async def async_wrapper(self, *args, **kwargs):
