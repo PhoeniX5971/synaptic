@@ -286,3 +286,7 @@ first output. Agents do not retry unless given `retry=`.
 
 - New `reasoning` on responses and chunks and a `reasoning_delta` agent event.
 - Gemini: text from thought parts moved from `message` to `reasoning`.
+- Vertex: text from thought parts moved from `message` to `reasoning`.
+- No action needed: replies from Claude, Gemini and Vertex may carry new `extensions`
+  entries (`claude_blocks`, `gemini_thought_signatures`, `vertex_thought_signatures`).
+  Keep them when storing history yourself; tool use with reasoning depends on them.

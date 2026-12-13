@@ -4,18 +4,14 @@ import threading
 from typing import Any, AsyncIterator, List, Optional
 
 from vertexai import init as vertex_init
-from vertexai.generative_models import (
-    Content,
-    FunctionDeclaration,
-    GenerativeModel,
-    Part,
-    Tool,
-)
+from vertexai.generative_models import Content, FunctionDeclaration, GenerativeModel, Part, Tool
 
 from ...core.base import BaseModel, History, ResponseChunk, ResponseFormat, ResponseMem
 from ...core.tool import ToolCall, ToolRegistry, collect_tools, register_callback
 from ...core.tool import Tool as ST
+from . import helpers
 from .helpers import audio_parts, generation_config, history_contents, response_mem
+from .._signatures import pack
 from .. import _usage
 
 
@@ -149,8 +145,8 @@ class VertexAdapter(BaseModel):
         )
         accumulated_message = ""
         tool_calls: List[ToolCall] = []
-        usage_metadata = None
-        finish_reason = None
+        usage_metadata = finish_reason = None
+        reasoning, signatures = "", {}
 
         source = await self.model.generate_content_async(
             messages, generation_config=config, tools=self.vertex_tools, stream=True, **kwargs
@@ -171,19 +167,17 @@ class VertexAdapter(BaseModel):
                     else finish_reason
                 )
 
-                if cand.function_calls:
-                    for fc in cand.function_calls:
-                        tfc = ToolCall(name=fc.name, args=dict(fc.args) or {})
-                        tool_calls.append(tfc)
-                        yield ResponseChunk(text="", is_final=False, function_call=tfc)
-
-                if cand.content and cand.content.parts:
-                    for part in cand.content.parts:
-                        if part.text:
-                            accumulated_message += part.text
-                            yield ResponseChunk(
-                                text=part.text, is_final=False, function_call=None
-                            )
+                for kind, value, signature in helpers.read_parts(cand):
+                    if kind == "call":
+                        tool_calls.append(value)
+                        signatures[value.id] = signature
+                        yield ResponseChunk(text="", is_final=False, function_call=value)
+                    elif kind == "reasoning":
+                        reasoning += value
+                        yield ResponseChunk(text="", reasoning=value)
+                    else:
+                        accumulated_message += value
+                        yield ResponseChunk(text=value, is_final=False, function_call=None)
         finally:
             close = getattr(source, "aclose", None) or getattr(source, "close", None)
             if close:
@@ -196,5 +190,7 @@ class VertexAdapter(BaseModel):
             is_final=True,
             function_call=None,
             **_usage.gemini_fields(usage_metadata),
+            reasoning=reasoning,
             finish_reason=finish_reason,
+            extensions={helpers.SIGNATURES: pack(signatures)},
         )

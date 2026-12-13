@@ -1,9 +1,8 @@
-import mimetypes
-import urllib.request
+import base64
 from datetime import datetime, timezone
-from pathlib import Path
-from typing import List, Optional
+from typing import Any, Iterator, List, Optional, Tuple
 
+from google.cloud.aiplatform_v1beta1.types import content as _proto
 from vertexai.generative_models import Content, GenerationConfig, Part
 
 from ...core.base import ResponseFormat, ResponseMem
@@ -11,6 +10,11 @@ from ...core.tool import ToolCall
 from ...core.base.content import references, message_text
 from .._results import tool_response
 from .. import _usage
+from .._signatures import pack, unpack
+
+SIGNATURES = "vertex_thought_signatures"
+# Older SDK releases predate thought signatures and reject the unknown field.
+_SIGNED = "thought_signature" in _proto.Part.meta.fields
 
 
 def history_contents(history, role_map) -> List[Content]:
@@ -24,10 +28,8 @@ def history_contents(history, role_map) -> List[Content]:
                     role="model",
                     parts=[Part.from_text(message_text(mem) or "")]
                     + [
-                        Part.from_dict(
-                            {"function_call": {"name": call.name, "args": call.args}}
-                        )
-                        for call in mem.tool_calls
+                        _call_part(call, signature)
+                        for call, signature in zip(mem.tool_calls, unpack(mem, SIGNATURES))
                     ],
                 )
             )
@@ -47,6 +49,30 @@ def history_contents(history, role_map) -> List[Content]:
                 )
             )
     return contents
+
+
+def _call_part(call: ToolCall, signature: Optional[bytes]) -> Part:
+    data: dict = {"function_call": {"name": call.name, "args": call.args}}
+    if signature and _SIGNED:
+        data["thought_signature"] = base64.b64encode(signature).decode("ascii")
+    return Part.from_dict(data)
+
+
+def read_parts(candidate) -> Iterator[Tuple[str, Any, Optional[bytes]]]:
+    """Yield ("text" | "reasoning", str, None) and ("call", ToolCall, signature) per part.
+
+    The SDK raises when `.text` is read on a function-call part, so each part is told
+    apart by the field that is actually set.
+    """
+    content = getattr(candidate, "content", None)
+    for part in getattr(content, "parts", None) or []:
+        raw = part._raw_part
+        if "function_call" in raw:
+            call = part.function_call
+            signature = getattr(raw, "thought_signature", b"") or None
+            yield "call", ToolCall(name=call.name, args=dict(call.args) or {}), signature
+        elif "text" in raw and raw.text:
+            yield ("reasoning" if getattr(raw, "thought", False) else "text"), raw.text, None
 
 
 def audio_parts(audio: Optional[List[str]]) -> List[Part]:
@@ -80,22 +106,25 @@ def generation_config(
 
 def response_mem(response) -> ResponseMem:
     created = datetime.now().astimezone(timezone.utc)
-    message = ""
+    message = reasoning = ""
     calls: List[ToolCall] = []
-    if response.candidates:
-        cand = response.candidates[0]
-        for fc in cand.function_calls or []:
-            calls.append(ToolCall(name=fc.name, args=dict(fc.args) or {}))
-        if cand.content and cand.content.parts:
-            for part in cand.content.parts:
-                if part.text:
-                    message += part.text
+    signatures: dict = {}
+    for kind, value, signature in read_parts(response.candidates[0]) if response.candidates else ():
+        if kind == "call":
+            calls.append(value)
+            signatures[value.id] = signature
+        elif kind == "reasoning":
+            reasoning += value
+        else:
+            message += value
     um = getattr(response, "usage_metadata", None)
     return ResponseMem(
         message=message,
         created=created,
         tool_calls=calls,
         **_usage.gemini_fields(um),
+        reasoning=reasoning,
+        extensions={SIGNATURES: pack(signatures)},
         finish_reason=str(response.candidates[0].finish_reason)
         if response.candidates
         else None,

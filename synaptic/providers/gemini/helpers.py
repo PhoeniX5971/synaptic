@@ -9,6 +9,9 @@ from ...core.base import ResponseMem
 from ...core.base.content import references, message_text
 from .._media import read_media
 from .._results import tool_response
+from .._signatures import unpack
+
+SIGNATURES = "gemini_thought_signatures"
 
 
 # -----------------------------
@@ -67,12 +70,13 @@ def history_contents(history, role_map) -> list[types.Content]:
             parts: list[types.Part] = []
             if message_text(memory):
                 parts.append(types.Part(text=message_text(memory)))
-            for call in memory.tool_calls:
+            for call, signature in zip(memory.tool_calls, unpack(memory, SIGNATURES)):
                 parts.append(
                     types.Part(
                         function_call=types.FunctionCall(
                             name=call.name, args=call.args, id=call.id
-                        )
+                        ),
+                        thought_signature=signature,
                     )
                 )
             contents.append(types.Content(role="model", parts=parts))

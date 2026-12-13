@@ -110,8 +110,17 @@ events and the provider adapters are the established core.
 
 **Providers**
 
-- Claude extended thinking is surfaced as `reasoning`, but thinking blocks are not sent
-  back in later turns, which Anthropic requires when thinking is combined with tool use.
+- Claude thinking blocks and Gemini thought signatures are returned to the provider with
+  the tool-call turn they came from, as both providers require. This is checked against
+  the SDKs' wire format with fixture responses, not against the live services.
+- A tool call made by another provider (for example before a handoff or fallback) has no
+  Gemini signature; Synaptic sends Google's documented placeholder
+  `skip_thought_signature_validator` for it. Google notes this can lower answer quality
+  for that turn.
+- Gemini signatures on text-only replies are not kept; Google treats returning them as
+  optional.
+- google-cloud-aiplatform releases that predate thought signatures cannot send them;
+  Gemini 3 models with tools on Vertex need a release that has the field.
 - With Anthropic SDK 2, `temperature` is not sent to Claude: the SDK no longer accepts it.
 - Prompt caching is requested explicitly only for Claude; elsewhere it depends on the
   provider's automatic caching, which Synaptic reports but does not control.

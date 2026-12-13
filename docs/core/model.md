@@ -109,7 +109,9 @@ async for chunk in model.astream("..."):
 ```
 
 On an agent, subscribe with `agent.on("reasoning_delta", fn)`. Reasoning is stored with
-the reply and in the journal, and is never sent back to the provider as context.
+the reply and in the journal. The readable text is never sent back as context; what a
+provider requires back for tool use (Claude's signed thinking blocks, Gemini's thought
+signatures) is kept alongside the reply and returned automatically.
 
 | Provider | Read from |
 | --- | --- |
@@ -117,7 +119,7 @@ the reply and in the journal, and is never sent back to the provider as context.
 | Claude | `thinking` blocks and `thinking_delta` events |
 | Gemini | parts marked `thought` (previously these were mixed into the answer text) |
 | xAI | `reasoning_content` |
-| Vertex | not surfaced |
+| Vertex | parts marked `thought` |
 
 Whether a model produces reasoning at all, and how to switch it on, is provider-specific;
 pass the provider's own option through as a keyword argument.

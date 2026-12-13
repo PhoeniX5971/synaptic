@@ -609,8 +609,26 @@ before out-of-context ones, which does not affect what is prunable.
   only when non-empty; it is not part of provider context. `Agent` emits
   `reasoning_delta`; the journal records it on `model_response` as a payload field.
 - Gemini parts with `thought=True` are reasoning, no longer answer text.
-- Claude thinking blocks are not replayed to the API; extended thinking combined with
-  tool use across turns may therefore be rejected by Anthropic.
+
+## Provider reasoning state
+
+Some providers require opaque reasoning state to be returned with a tool-call turn.
+Synaptic keeps it in `ResponseMem.extensions` (JSON-safe, so it survives history,
+session and journal round-trips) and the adapter that produced it sends it back.
+
+- Claude: `extensions["claude_blocks"]`, present only when the reply had thinking, lists
+  the reply's content blocks in order: `thinking` (text and signature) and
+  `redacted_thinking` (data) verbatim, `text` and `tool_use` by position. A tool-call
+  turn is replayed in that order with the thinking blocks unchanged. A thinking block
+  without a signature is not replayed.
+- Gemini: `extensions["gemini_thought_signatures"]` maps call ID to the base64
+  signature of each function call that had one; Vertex uses
+  `extensions["vertex_thought_signatures"]`. The signature is replayed on the same call.
+  When the key is absent the turn came from elsewhere, and its first call is sent with
+  the placeholder `skip_thought_signature_validator`.
+- Removing or editing these entries removes the guarantee; other providers ignore them.
+- Vertex: parts are read by the field that is set, so replies with function calls no
+  longer raise; parts marked `thought` are reasoning.
 
 ## OpenTelemetry store
 

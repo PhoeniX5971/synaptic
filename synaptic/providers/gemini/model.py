@@ -8,7 +8,8 @@ from google.genai import types
 from ...core.base import BaseModel, History, ResponseFormat, ResponseMem
 from .. import _usage
 from ...core.tool import Tool, ToolCall, ToolRegistry, collect_tools, register_callback
-from .helpers import build_audio_parts, build_image_parts, history_contents
+from .helpers import SIGNATURES, build_audio_parts, build_image_parts, history_contents
+from .._signatures import pack
 
 
 from ...core.capabilities import Capabilities
@@ -112,6 +113,7 @@ class GeminiAdapter(GeminiStream, BaseModel):
         created = datetime.now().astimezone(timezone.utc)
         message = reasoning = ""
         tool_calls: List[ToolCall] = []
+        signatures: dict = {}
 
         if response.candidates:
             candidate = response.candidates[0]
@@ -129,6 +131,7 @@ class GeminiAdapter(GeminiStream, BaseModel):
                         tool_calls.append(
                             ToolCall(name=call.name, args=call.args or {}, id=call.id)
                         )
+                        signatures[tool_calls[-1].id] = getattr(part, "thought_signature", None)
 
         return ResponseMem(
             message=message,
@@ -139,4 +142,5 @@ class GeminiAdapter(GeminiStream, BaseModel):
             finish_reason=str(response.candidates[0].finish_reason)
             if response.candidates
             else None,
+            extensions={SIGNATURES: pack(signatures)},
         )

@@ -5,6 +5,7 @@ from ...core.base import ResponseMem
 from ...core.base.content import references, message_text
 from .._media import claude_content
 from .._results import result_text, tool_value
+from ._thinking import replay
 
 
 def tool_id(turn_index: int, call_index: int) -> str:
@@ -29,7 +30,7 @@ def history_messages(history) -> List[Dict[str, Any]]:
                         "input": call.args,
                     }
                 )
-            messages.append({"role": "assistant", "content": content})
+            messages.append({"role": "assistant", "content": replay(memory, content)})
             results = getattr(memory, "tool_results", None) or []
             result_content: List[Dict[str, Any]] = []
             for call_idx, call in enumerate(memory.tool_calls):

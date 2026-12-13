@@ -2,6 +2,8 @@
 
 ## Unreleased — integration qualification
 
+- Tool use with provider reasoning now continues past the first turn: Claude thinking blocks and Gemini/Vertex thought signatures are kept and returned as the providers require.
+- Fixed: the Vertex adapter raised when a reply contained a function call; Vertex thought parts are now `reasoning`.
 - Skills can be unloaded with `Skills(..., allow_unload=True)`.
 - MCP resources and prompts through the hub (`list_resources`, `read_resource`, `list_prompts`, `get_prompt`) and as agent tools (`hub.resource_tools()`); new MCP guide.
 - `synaptic.journal.otel.OpenTelemetryStore`: export runs, model calls and tool calls as OpenTelemetry spans (`otel` extra).

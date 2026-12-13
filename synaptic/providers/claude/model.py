@@ -10,6 +10,7 @@ import anthropic
 from ...core.base import BaseModel, History, ResponseFormat, ResponseMem
 from ...core.tool import Tool, ToolCall, ToolRegistry, collect_tools, register_callback
 from .helpers import cache_marks, history_messages, schema_for
+from ._thinking import Layout
 from .. import _usage
 
 
@@ -153,5 +154,8 @@ class ClaudeAdapter(ClaudeStream, BaseModel):
             **_usage.claude_fields(getattr(response, "usage", None)),
             reasoning=reasoning,
             finish_reason=getattr(response, "stop_reason", None),
-            extensions={"response_id": getattr(response, "id", None)},
+            extensions={
+                "response_id": getattr(response, "id", None),
+                **Layout(response.content).extensions(),
+            },
         )

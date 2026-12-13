@@ -7,7 +7,8 @@ from google.genai import types
 from ...core.base import ResponseChunk, ResponseFormat
 from ...core.tool import ToolCall
 from .. import _usage
-from .helpers import build_audio_parts, build_image_parts
+from .helpers import SIGNATURES, build_audio_parts, build_image_parts
+from .._signatures import pack
 
 
 from google.genai import Client
@@ -64,6 +65,7 @@ class GeminiStream(BaseModel):
         usage_metadata = None
         reasoning = ""
         finish_reason = None
+        signatures: dict = {}
 
         sdk_contents: list[types.ContentUnionDict] = list(contents)
         source = await self.client.aio.models.generate_content_stream(
@@ -103,6 +105,7 @@ class GeminiStream(BaseModel):
                             name=fc.name, args=fc.args or {}, id=getattr(fc, "id", None)
                         )
                         tool_calls.append(tfc)
+                        signatures[tfc.id] = getattr(part, "thought_signature", None)
                         yield ResponseChunk(text="", is_final=False, function_call=tfc)
         finally:
             close = getattr(source, "aclose", None) or getattr(source, "close", None)
@@ -118,4 +121,5 @@ class GeminiStream(BaseModel):
             **_usage.gemini_fields(usage_metadata),
             reasoning=reasoning,
             finish_reason=finish_reason,
+            extensions={SIGNATURES: pack(signatures)},
         )
