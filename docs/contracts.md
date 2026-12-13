@@ -622,3 +622,13 @@ its `call_id` is open becomes that span's child. Other kinds become events on th
 span. Outcomes other than `completed` and `paused` set error status. `read` returns an
 empty list; `close` ends spans still open. `opentelemetry-api` is imported lazily and is
 the `otel` extra.
+
+## MCP resources and prompts
+
+`MCPSession.request(label, send)` is the single request path (tools, resources, prompts):
+connect, per-request deadline, error classification and connection invalidation.
+`list_resources` and `list_prompts` follow pagination cursors (up to 20 pages) and return
+plain JSON items; `read_resource` and `get_prompt` return the result as plain JSON. The
+hub methods run inside a hub operation and revive a failed session first.
+`resource_tools()` returns four unregistered tools whose errors are returned to the
+model. Resource subscriptions and change notifications are not handled.

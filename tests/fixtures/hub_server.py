@@ -45,6 +45,16 @@ async def die() -> str:
     os._exit(1)
 
 
+@server.resource("fixture://greeting")
+def greeting() -> str:
+    return "hello from a resource"
+
+
+@server.prompt()
+def review(topic: str) -> str:
+    return f"Review {topic} carefully."
+
+
 if (state / "extra").exists():
 
     @server.tool()

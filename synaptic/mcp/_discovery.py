@@ -28,14 +28,29 @@ class DiscoveryLimits:
             raise ValueError("Discovery timeout must be positive and finite")
 
 
-async def _page(session, cursor):
-    """One tools/list page; MCP SDK 2 takes a params object where SDK 1 took `cursor=`."""
-    if "cursor" in inspect.signature(session.list_tools).parameters:
-        return await session.list_tools(cursor=cursor)
+async def _page(session, cursor, method: str = "list_tools"):
+    """One list page; MCP SDK 2 takes a params object where SDK 1 took `cursor=`."""
+    call = getattr(session, method)
+    if "cursor" in inspect.signature(call).parameters:
+        return await call(cursor=cursor)
     if cursor is None:
-        return await session.list_tools()
+        return await call()
     params = importlib.import_module("mcp_types").PaginatedRequestParams(cursor=cursor)
-    return await session.list_tools(params=params)
+    return await call(params=params)
+
+
+async def list_all(session, method: str, field: str, max_pages: int = 20) -> list:
+    """Every item of a paginated MCP listing (resources, prompts) as plain JSON."""
+    items: list = []
+    cursor, seen = None, set()
+    for _ in range(max_pages):
+        data = json_value(await _page(session, cursor, method))
+        items.extend(data.get(field) or [])
+        cursor = data.get("nextCursor", data.get("next_cursor"))
+        if not cursor or cursor in seen:
+            break
+        seen.add(cursor)
+    return items
 
 
 async def discover(session, limits: DiscoveryLimits) -> list:

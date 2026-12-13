@@ -2,6 +2,7 @@
 
 ## Unreleased — integration qualification
 
+- MCP resources and prompts through the hub (`list_resources`, `read_resource`, `list_prompts`, `get_prompt`) and as agent tools (`hub.resource_tools()`); new MCP guide.
 - `synaptic.journal.otel.OpenTelemetryStore`: export runs, model calls and tool calls as OpenTelemetry spans (`otel` extra).
 - Reasoning (thinking) text surfaced uniformly: `response.reasoning`, `chunk.reasoning` and a `reasoning_delta` event.
 - Pause for a person and resume later: raise `Pause` from a tool or permission check, then `agent.resume(value, approve=)`, in the same process or after restoring the session.

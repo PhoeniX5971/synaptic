@@ -101,6 +101,8 @@ events and the provider adapters are the established core.
   tools on one server can make others wait for a slot.
 - The tool list is refreshed after a reconnect or a server's change notice, at the end
   of the next call, not instantly.
+- Resources and prompts can be listed and read; resource subscriptions and change
+  notifications are not handled.
 - MCP SDK 1.30 and 2.3 are both supported. With SDK 2, unknown vendor fields on a tool
   result are dropped by the SDK before Synaptic sees them, so `extensions` is empty;
   with SDK 1 they are preserved.

@@ -7,8 +7,9 @@ from typing import Any
 
 from ..logging import _bus
 from ._connection import Connection, ConnectionState
-from ._discovery import DiscoveryLimits, discover
+from ._discovery import DiscoveryLimits, discover, list_all
 from .errors import MCPTimeoutError, MCPTransportError, classify_error
+from .results import json_value
 from .servers import MCPServer
 
 
@@ -43,20 +44,23 @@ class MCPSession(Connection):
                     self._tools = copy.deepcopy(tools)
                 return copy.deepcopy(self._tools)
 
-    async def call_tool(self, name: str, arguments: dict) -> Any:
-        """Call once; protocol/transport exceptions stay distinct from tool failures."""
+    async def request(self, label: str, send) -> Any:
+        """Run one request on the live connection; `send(session)` performs it.
+
+        A request that exceeds `request_timeout` fails alone. A transport failure
+        invalidates the connection it was sent on. Protocol errors are raised as such.
+        """
         await self.connect()
         dispatch = (self._attempt, self.session, self._task)
-        t0 = time.monotonic()
         deadline = asyncio.timeout(self.request_timeout)
         try:
             async with deadline:
-                result = await dispatch[1].call_tool(name, arguments=arguments)
+                return await send(dispatch[1])
         except Exception as exc:
             if isinstance(exc, TimeoutError) and deadline.expired():
                 # Only this request was too slow: other calls on the connection go on.
                 raise MCPTimeoutError(
-                    f"MCP tool {name!r} did not answer within {self.request_timeout:g}s; "
+                    f"MCP {label} did not answer within {self.request_timeout:g}s; "
                     "it may still be running or have completed",
                     dispatched=True,
                 ) from None
@@ -73,17 +77,37 @@ class MCPSession(Connection):
             if error is exc:
                 raise
             raise error from exc
+
+    async def call_tool(self, name: str, arguments: dict) -> Any:
+        """Call once; protocol/transport exceptions stay distinct from tool failures."""
+        t0, attempt = time.monotonic(), self._attempt
+        result = await self.request(
+            f"tool {name!r}", lambda session: session.call_tool(name, arguments=arguments)
+        )
         _bus.emit(
             {
                 "type": "mcp.tool",
                 "server": self.server.name,
-                "attempt_id": id(dispatch[0]),
+                "attempt_id": id(self._attempt or attempt),
                 "name": name,
                 "args": arguments,
                 "latency_ms": int((time.monotonic() - t0) * 1000),
             }
         )
         return result
+
+    async def list_resources(self) -> list:
+        return await self.request("resource listing", lambda s: list_all(s, "list_resources", "resources"))
+
+    async def read_resource(self, uri: str) -> dict:
+        return json_value(await self.request(f"resource {uri!r}", lambda s: s.read_resource(uri)))
+
+    async def list_prompts(self) -> list:
+        return await self.request("prompt listing", lambda s: list_all(s, "list_prompts", "prompts"))
+
+    async def get_prompt(self, name: str, arguments: dict | None = None) -> dict:
+        send = lambda s: s.get_prompt(name, arguments=arguments or {})  # noqa: E731
+        return json_value(await self.request(f"prompt {name!r}", send))
 
     async def close(self) -> None:
         self._tools = None

@@ -269,3 +269,38 @@ def test_failed_start_frees_its_connection_slot_and_overlapping_drains_hold_the_
             await hub.close()
 
     asyncio.run(run())
+
+
+def test_resources_and_prompts_through_the_hub_and_as_agent_tools(tmp_path):
+    async def run():
+        hub = hub_for(tmp_path)
+        try:
+            resources = await hub.list_resources("srv")
+            assert [r["uri"] for r in resources] == ["fixture://greeting"]
+            content = (await hub.read_resource("srv", "fixture://greeting"))["contents"][0]
+            assert content["text"] == "hello from a resource" and content["uri"] == "fixture://greeting"
+            prompts = await hub.list_prompts("srv")
+            assert [p["name"] for p in prompts] == ["review"]
+            assert [a["name"] for a in prompts[0]["arguments"]] == ["topic"]
+            rendered = await hub.get_prompt("srv", "review", {"topic": "the contract"})
+            assert rendered["messages"][0]["content"]["text"] == "Review the contract carefully."
+
+            tools = {tool.name: tool for tool in hub.resource_tools()}
+            assert set(tools) == {"mcp_list_resources", "mcp_read_resource", "mcp_list_prompts", "mcp_get_prompt"}
+            read = await tools["mcp_read_resource"].run(server="srv", uri="fixture://greeting")
+            assert read["contents"][0]["text"] == "hello from a resource"
+            with pytest.raises(ValueError, match="Unknown MCP server"):
+                await hub.list_resources("nope")
+            from synaptic.mcp import MCPProtocolError
+
+            with pytest.raises((MCPProtocolError, ValueError)):
+                await hub.read_resource("srv", "fixture://missing")
+            assert await hub.list_prompts("srv")  # the connection survived the protocol error
+
+            await hub.load_server("srv")
+            await kill(hub)  # resources recover after a server death like tools do
+            assert (await hub.read_resource("srv", "fixture://greeting"))["contents"][0]["text"]
+        finally:
+            await hub.close()
+
+    asyncio.run(run())

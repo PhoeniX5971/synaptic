@@ -7,10 +7,11 @@ from .servers import MCPServer
 from .session import MCPSession
 from .tools import make_tool
 from ._hub_runtime import HubRuntime
+from ._extras import HubExtras
 from ..logging import _bus
 
 
-class MCPHub:
+class MCPHub(HubExtras):
     def __init__(
         self,
         servers: Iterable[MCPServer],
