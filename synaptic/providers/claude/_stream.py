@@ -6,6 +6,7 @@ from typing import AsyncIterator, List, Optional
 from ...core.base import ResponseChunk, ToolCallArgsDelta
 from ...core.tool import ToolCall
 from .helpers import safe_json
+from .. import _usage
 
 _STRUCTURED_OUTPUT_TOOL = "__structured_output__"
 
@@ -38,7 +39,7 @@ class ClaudeStream(BaseModel):
         active_tool_name: Optional[str] = None
         active_tool_json: str = ""
         is_structured_output_block = False
-        input_tokens = output_tokens = None
+        start_usage = output_tokens = None
         finish_reason = response_id = active_tool_id = None
 
         async with self.async_client.messages.stream(**params) as stream:
@@ -50,9 +51,7 @@ class ClaudeStream(BaseModel):
 
                 if event_type == "message_start":
                     response_id = getattr(getattr(event, "message", None), "id", None)
-                    u = getattr(getattr(event, "message", None), "usage", None)
-                    if u:
-                        input_tokens = getattr(u, "input_tokens", None)
+                    start_usage = getattr(getattr(event, "message", None), "usage", None)
                 elif event_type == "message_delta":
                     finish_reason = (
                         getattr(getattr(event, "delta", None), "stop_reason", None)
@@ -108,8 +107,7 @@ class ClaudeStream(BaseModel):
             text=accumulated_message,
             is_final=True,
             function_call=None,
-            input_tokens=input_tokens,
-            output_tokens=output_tokens,
+            **_usage.claude_fields(start_usage, output_tokens),
             finish_reason=finish_reason,
             extensions={"response_id": response_id},
         )

@@ -5,11 +5,15 @@ from typing import Any, Iterable
 from .stores import Entry
 
 
+TOKENS = ("input_tokens", "output_tokens", "reasoning_tokens", "cached_tokens", "cache_write_tokens")
+
+
 def usage(entries: Iterable[Entry]) -> dict[str, Any]:
     """Totals over any set of entries: calls, tokens, time, errors and retries."""
     total = {
         "runs": 0, "model_calls": 0, "model_errors": 0, "retries": 0,
-        "input_tokens": 0, "output_tokens": 0, "reasoning_tokens": 0, "model_ms": 0,
+        "input_tokens": 0, "output_tokens": 0, "reasoning_tokens": 0,
+        "cached_tokens": 0, "cache_write_tokens": 0, "model_ms": 0,
         "tool_calls": 0, "tool_errors": 0, "tool_ms": 0,
     }
     for entry in entries:
@@ -18,7 +22,7 @@ def usage(entries: Iterable[Entry]) -> dict[str, Any]:
             total["runs"] += 1
         elif kind == "model_response":
             total["model_calls"] += 1
-            for name in ("input_tokens", "output_tokens", "reasoning_tokens"):
+            for name in TOKENS:
                 total[name] += entry.get(name) or 0
             total["model_ms"] += entry.get("latency_ms") or 0
         elif kind == "model_error":

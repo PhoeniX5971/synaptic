@@ -47,6 +47,7 @@ class Model(ModelAPI, ModelBindings):
         legacy_registry: bool = False,
         enforce_schema: Optional[bool] = None,
         journal=None,
+        prompt_cache=None,
     ) -> None:
         self.provider, self.journal = provider, journal
         self.model = model
@@ -92,6 +93,7 @@ class Model(ModelAPI, ModelBindings):
             tool_registry=tool_registry,
             enforce_schema=enforce_schema,
         )
+        self.llm.prompt_cache = prompt_cache
         self.llm._invalidate_tools()
         self.tools = self.llm.synaptic_tools
 

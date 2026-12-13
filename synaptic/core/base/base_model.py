@@ -40,6 +40,8 @@ class ResponseChunk:
     final: bool = False
     extensions: dict[str, Any] = field(default_factory=dict)
     reasoning_tokens: Optional[int] = None  # Part of output_tokens spent reasoning.
+    cached_tokens: Optional[int] = None  # Part of input_tokens read from the prompt cache.
+    cache_write_tokens: Optional[int] = None  # Part of input_tokens written to the cache.
 
     def __post_init__(self):
         self.extensions = dict(self.extensions)
@@ -50,6 +52,9 @@ from ...providers._lifecycle import AdapterLifecycle
 
 
 class BaseModel(AdapterLifecycle, ABC):
+    # True asks the provider to cache the prompt where that must be requested; a string
+    # is also sent as the provider's cache-affinity key where one exists.
+    prompt_cache: Any = None
     history: "History | None"
     bound_tools: list["Tool"]
     synaptic_tools: list["Tool"]

@@ -16,6 +16,7 @@ from ...core.base import BaseModel, History, ResponseChunk, ResponseFormat, Resp
 from ...core.tool import ToolCall, ToolRegistry, collect_tools, register_callback
 from ...core.tool import Tool as ST
 from .helpers import audio_parts, generation_config, history_contents, response_mem
+from .. import _usage
 
 
 from ...core.capabilities import Capabilities
@@ -194,7 +195,6 @@ class VertexAdapter(BaseModel):
             text=accumulated_message,
             is_final=True,
             function_call=None,
-            input_tokens=getattr(usage_metadata, "prompt_token_count", None),
-            output_tokens=getattr(usage_metadata, "candidates_token_count", None),
+            **_usage.gemini_fields(usage_metadata),
             finish_reason=finish_reason,
         )

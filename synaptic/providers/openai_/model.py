@@ -13,6 +13,7 @@ class OpenAIAdapter(BaseModel):
     capabilities = Capabilities(images=True, audio=True)
     # Whether a response schema is sent as json_schema (enforced) or only json_object.
     enforce_schema = True
+    cache_key = True  # The endpoint accepts prompt_cache_key for cache affinity.
 
     @staticmethod
     def _clients(api_key, base_url):
@@ -70,6 +71,8 @@ class OpenAIAdapter(BaseModel):
             "max_tokens": self.max_tokens,
             **kwargs,
         }
+        if self.cache_key and isinstance(self.prompt_cache, str):
+            params.setdefault("prompt_cache_key", self.prompt_cache)
         if streaming:
             # Always ask for the usage chunk; a caller's own stream_options are kept.
             options = dict(params.get("stream_options") or {})

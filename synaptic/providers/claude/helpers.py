@@ -66,3 +66,27 @@ def safe_json(data: str) -> Dict[str, Any]:
     from .._chat import arguments
 
     return arguments(data)
+
+
+def cache_marks(params: Dict[str, Any]) -> None:
+    """Add Anthropic cache breakpoints: after the tools, the system prompt and the last message.
+
+    Anthropic caches only what is marked. Marking the end of each stable block lets the
+    tool list, instructions and the conversation so far be reused on the next request.
+    """
+    mark = {"type": "ephemeral"}
+    system = params.get("system")
+    if isinstance(system, str) and system:
+        params["system"] = [{"type": "text", "text": system, "cache_control": mark}]
+    tools = params.get("tools")
+    if tools:
+        params["tools"] = [*tools[:-1], {**tools[-1], "cache_control": mark}]
+    messages = params.get("messages")
+    if messages:
+        last = messages[-1]
+        content = last.get("content")
+        if isinstance(content, str):
+            content = [{"type": "text", "text": content}] if content else []
+        if content:
+            marked = [*content[:-1], {**content[-1], "cache_control": mark}]
+            params["messages"] = [*messages[:-1], {**last, "content": marked}]

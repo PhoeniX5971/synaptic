@@ -26,14 +26,11 @@ def parse_calls(message):
 
 def response_memory(response):
     choice = response.choices[0] if response.choices else None
-    tokens_in, tokens_out, reasoning = _usage.chat(getattr(response, "usage", None))
     return ResponseMem(
         choice.message.content or "" if choice else "",
         datetime.now(timezone.utc),
         tool_calls=parse_calls(choice.message) if choice else [],
-        input_tokens=tokens_in,
-        output_tokens=tokens_out,
-        reasoning_tokens=reasoning,
+        **_usage.chat_fields(getattr(response, "usage", None)),
         finish_reason=getattr(choice, "finish_reason", None),
         extensions={"response_id": getattr(response, "id", None)},
     )
@@ -75,14 +72,11 @@ async def assemble(source, abort=None):
             yield ResponseChunk(
                 "", function_call=ToolCall(call["name"], arguments(call["args"]), id=call["id"])
             )
-        tokens_in, tokens_out, reasoning = _usage.chat(usage)
         yield ResponseChunk(
             text,
             is_final=True,
             finish_reason=finish,
-            input_tokens=tokens_in,
-            output_tokens=tokens_out,
-            reasoning_tokens=reasoning,
+            **_usage.chat_fields(usage),
             extensions={"response_id": response_id},
         )
     finally:

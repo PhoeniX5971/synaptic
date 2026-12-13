@@ -5,6 +5,11 @@ from typing import Any
 from .base import ResponseMem
 
 
+TOKEN_FIELDS = (
+    "input_tokens", "output_tokens", "reasoning_tokens", "cached_tokens", "cache_write_tokens",
+)
+
+
 class Completion:
     def __init__(self) -> None:
         self.text = ""
@@ -12,6 +17,8 @@ class Completion:
         self.input_tokens: int | None = None
         self.output_tokens: int | None = None
         self.reasoning_tokens: int | None = None
+        self.cached_tokens: int | None = None
+        self.cache_write_tokens: int | None = None
         self.finish_reason: str | None = None
         self.extensions: dict[str, Any] = {}
 
@@ -25,7 +32,7 @@ class Completion:
             call.id != chunk.function_call.id for call in self.tool_calls
         ):
             self.tool_calls.append(chunk.function_call)
-        for field in ("input_tokens", "output_tokens", "reasoning_tokens", "finish_reason"):
+        for field in TOKEN_FIELDS + ("finish_reason",):
             value = getattr(chunk, field, None)
             if value is not None:
                 setattr(self, field, value)
@@ -40,6 +47,8 @@ class Completion:
             input_tokens=self.input_tokens,
             output_tokens=self.output_tokens,
             reasoning_tokens=self.reasoning_tokens,
+            cached_tokens=self.cached_tokens,
+            cache_write_tokens=self.cache_write_tokens,
             finish_reason=self.finish_reason,
             extensions=dict(self.extensions),
         )

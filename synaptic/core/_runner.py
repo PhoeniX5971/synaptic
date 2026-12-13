@@ -92,6 +92,7 @@ def invoke(
                 "input_tokens": memory.input_tokens,
                 "output_tokens": memory.output_tokens,
                 "reasoning_tokens": memory.reasoning_tokens,
+                "cached_tokens": memory.cached_tokens,
                 "latency_ms": int((time.monotonic() - t0) * 1000),
             }
         )

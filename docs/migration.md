@@ -260,3 +260,12 @@ first output. Agents do not retry unless given `retry=`.
   stores, `Agent(journal=)`, `Model(journal=)`. Nothing is recorded unless enabled.
 - Ledger entries gain detail: `run_end` carries `error`/`detail` when a run did not
   complete, `retry` carries `pause`, and a `final` entry records a run ended by a tool.
+
+## Prompt caching and the Anthropic SDK 2 fix
+
+- New `Model(prompt_cache=)`, `cached_tokens` and `cache_write_tokens`.
+- Anthropic `input_tokens` now includes cached tokens. It only differs from before when
+  caching is in use.
+- **Fix:** with Anthropic SDK 2 the Claude adapter failed on every call
+  (`unexpected keyword argument 'temperature'`), because that SDK removed the sampling
+  parameters. `temperature` is no longer sent on SDK 2; on earlier SDKs it still is.

@@ -2,7 +2,12 @@
 
 `output_tokens` counts every generated token billed as output, reasoning included.
 `reasoning_tokens` is the part of it spent on reasoning, or None when the provider does
-not report it separately. Each function returns input, output and reasoning counts.
+not report it separately. `input_tokens` counts every input token, cached or not;
+`cached_tokens` is the part read from the provider's prompt cache and
+`cache_write_tokens` the part written to it (None when not reported).
+
+`chat`, `gemini` and `xai` return input, output and reasoning counts; the `*_fields`
+functions return all five as keyword arguments for ResponseMem and ResponseChunk.
 """
 
 from typing import Any, Optional, Tuple
@@ -50,3 +55,39 @@ def xai(usage: Any) -> Counts:
     if separate and prompt + completion + reasoning == total:
         completion += reasoning
     return prompt, completion, reasoning
+
+
+def _fields(counts: Counts, cached: Any = None, written: Any = None) -> dict[str, Any]:
+    return {
+        "input_tokens": counts[0],
+        "output_tokens": counts[1],
+        "reasoning_tokens": counts[2],
+        "cached_tokens": cached,
+        "cache_write_tokens": written,
+    }
+
+
+def chat_fields(usage: Any) -> dict[str, Any]:
+    """OpenAI-style: cached tokens are inside prompt_tokens (DeepSeek names them differently)."""
+    cached = _get(_get(usage, "prompt_tokens_details"), "cached_tokens")
+    if cached is None:
+        cached = _get(usage, "prompt_cache_hit_tokens")
+    return _fields(chat(usage), cached)
+
+
+def gemini_fields(metadata: Any) -> dict[str, Any]:
+    return _fields(gemini(metadata), _get(metadata, "cached_content_token_count"))
+
+
+def xai_fields(usage: Any) -> dict[str, Any]:
+    return _fields(xai(usage), _get(usage, "cached_prompt_text_tokens"))
+
+
+def claude_fields(usage: Any, output: Any = None) -> dict[str, Any]:
+    """Anthropic reports cache reads and writes outside input_tokens: add them back in."""
+    base = _get(usage, "input_tokens")
+    read = _get(usage, "cache_read_input_tokens")
+    written = _get(usage, "cache_creation_input_tokens")
+    total = base if base is None else base + (read or 0) + (written or 0)
+    produced = output if output is not None else _get(usage, "output_tokens")
+    return _fields((total, produced, None), read, written)

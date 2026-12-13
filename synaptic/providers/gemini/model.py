@@ -128,14 +128,11 @@ class GeminiAdapter(GeminiStream, BaseModel):
                             ToolCall(name=call.name, args=call.args or {}, id=call.id)
                         )
 
-        tokens_in, tokens_out, reasoning = _usage.gemini(getattr(response, "usage_metadata", None))
         return ResponseMem(
             message=message,
             created=created,
             tool_calls=tool_calls,
-            input_tokens=tokens_in,
-            output_tokens=tokens_out,
-            reasoning_tokens=reasoning,
+            **_usage.gemini_fields(getattr(response, "usage_metadata", None)),
             finish_reason=str(response.candidates[0].finish_reason)
             if response.candidates
             else None,

@@ -110,4 +110,6 @@ class XAIRequest(BaseModel):
         if self.xai_tools and self.response_format == ResponseFormat.NONE:
             kwargs["tools"] = self.xai_tools
 
+        if isinstance(self.prompt_cache, str):
+            kwargs["conversation_id"] = self.prompt_cache  # Keeps requests on one cache.
         return client.chat.create(**{**kwargs, **overrides})

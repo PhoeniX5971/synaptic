@@ -38,6 +38,7 @@ Model(
 - `instructions`: system or developer guidance sent to the provider.
 - `response_format`: `ResponseFormat.NONE` or `ResponseFormat.JSON`.
 - `response_schema`: schema used for structured JSON responses.
+- `prompt_cache`: `True` or a cache key string; see Prompt caching below.
 - `enforce_schema`: for OpenAI-compatible providers, send the schema as `json_schema`
   (`True`) or request only a JSON object (`False`). Default depends on the provider.
 - `blacklist`: tool names that must not be executed.
@@ -64,14 +65,17 @@ res = await model.ainvoke("Hello")
 Every response, streamed or not, carries the same three counts, with the same meaning
 for every provider:
 
-- `input_tokens`: tokens sent.
+- `input_tokens`: every token sent, whether or not it came from the provider's cache.
+- `cached_tokens`: the part of `input_tokens` read from the provider's prompt cache
+  (billed at a reduced rate), or `None` when not reported.
+- `cache_write_tokens`: the part written to the cache on this call (Anthropic only).
 - `output_tokens`: every token generated and billed as output, **reasoning included**.
 - `reasoning_tokens`: the part of `output_tokens` spent reasoning, or `None` when the
   provider does not report it separately.
 
 ```python
 res = model.invoke("Hello")
-print(res.input_tokens, res.output_tokens, res.reasoning_tokens)
+print(res.input_tokens, res.output_tokens, res.reasoning_tokens, res.cached_tokens)
 ```
 
 Synaptic asks for usage on every stream (`stream_options.include_usage` for
@@ -88,6 +92,34 @@ Together, `extra_body={"stream_options": ...}`) to change that; your values win.
 
 The counts are saved with the reply in history; `reasoning_tokens` is written only when
 known.
+
+## Prompt caching
+
+Providers charge much less for input they have seen before. Synaptic reports cache use
+for every provider and requests caching where a provider needs to be asked:
+
+```python
+model = Model(Provider.CLAUDE, "claude-...", api_key=..., prompt_cache=True)
+model = Model(Provider.OPENAI, "gpt-...", api_key=..., prompt_cache=f"tenant-{tenant_id}")
+```
+
+`prompt_cache=True` asks for caching; a string does the same and is also used as the
+provider's cache-affinity key where one exists, which keeps related requests on the
+same cache.
+
+| Provider | Without the option | With `prompt_cache` | Cached tokens read from |
+| --- | --- | --- | --- |
+| Claude | **no caching** | cache points after the tools, the system prompt and the last message | `cache_read_input_tokens`, `cache_creation_input_tokens` |
+| OpenAI | automatic | a string is sent as `prompt_cache_key` | `prompt_tokens_details.cached_tokens` |
+| DeepSeek, Universal OpenAI, Together | automatic where the service supports it | no change | `prompt_tokens_details.cached_tokens` or `prompt_cache_hit_tokens` |
+| Gemini, Vertex | automatic (implicit caching) | no change | `cached_content_token_count` |
+| xAI | automatic | a string is sent as the conversation ID | `cached_prompt_text_tokens` |
+
+Caches match on an identical prefix, so keep the start of the request stable: Synaptic
+sends tools in a fixed order, appends loaded skills at the end of the instructions, and
+by default shows the todo list as a trailing message for this reason. Anthropic counts
+cache reads and writes outside its own input figure; Synaptic adds them back so
+`input_tokens` means the same thing everywhere.
 
 ## Streaming
 

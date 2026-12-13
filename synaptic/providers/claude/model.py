@@ -3,14 +3,21 @@ from ...core._json import dumps
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
+import inspect
+
 import anthropic
 
 from ...core.base import BaseModel, History, ResponseFormat, ResponseMem
 from ...core.tool import Tool, ToolCall, ToolRegistry, collect_tools, register_callback
-from .helpers import history_messages, schema_for
+from .helpers import cache_marks, history_messages, schema_for
+from .. import _usage
 
 
 _STRUCTURED_OUTPUT_TOOL = "__structured_output__"
+# Anthropic SDK 2 removed the sampling parameters from messages.create; older ones take them.
+_ACCEPTS_TEMPERATURE = "temperature" in inspect.signature(
+    anthropic.resources.messages.Messages.create
+).parameters
 
 
 from ...core.capabilities import Capabilities
@@ -81,9 +88,10 @@ class ClaudeAdapter(ClaudeStream, BaseModel):
         params: Dict[str, Any] = {
             "model": self.model,
             "max_tokens": kwargs.get("max_tokens", self.max_tokens),
-            "temperature": self.temperature,
             "messages": messages,
         }
+        if _ACCEPTS_TEMPERATURE:
+            params["temperature"] = self.temperature
 
         if self.instructions:
             params["system"] = self.instructions
@@ -102,6 +110,8 @@ class ClaudeAdapter(ClaudeStream, BaseModel):
         elif self.claude_tools and self.response_format == ResponseFormat.NONE:
             params["tools"] = self.claude_tools
 
+        if self.prompt_cache:
+            cache_marks(params)
         return {**params, **kwargs}
 
     def invoke(
@@ -133,13 +143,11 @@ class ClaudeAdapter(ClaudeStream, BaseModel):
                         ToolCall(name=block.name, args=block.input or {}, id=block.id)
                     )
 
-        usage = getattr(response, "usage", None)
         return ResponseMem(
             message=message,
             created=created,
             tool_calls=tool_calls,
-            input_tokens=getattr(usage, "input_tokens", None),
-            output_tokens=getattr(usage, "output_tokens", None),
+            **_usage.claude_fields(getattr(response, "usage", None)),
             finish_reason=getattr(response, "stop_reason", None),
             extensions={"response_id": getattr(response, "id", None)},
         )

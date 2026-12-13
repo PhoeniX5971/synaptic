@@ -7,6 +7,7 @@ class UniversalLLMAdapter(OpenAIAdapter):
 
     # Many compatible servers reject json_schema; opt in with Model(enforce_schema=True).
     enforce_schema = False
+    cache_key = False  # Not part of the common Chat Completions surface.
 
     @staticmethod
     def _clients(api_key, base_url):

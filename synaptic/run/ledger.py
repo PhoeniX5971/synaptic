@@ -76,6 +76,7 @@ class Ledger:
             "input_tokens": sum(entry.get("input_tokens") or 0 for entry in models),
             "output_tokens": sum(entry.get("output_tokens") or 0 for entry in models),
             "reasoning_tokens": sum(entry.get("reasoning_tokens") or 0 for entry in models),
+            "cached_tokens": sum(entry.get("cached_tokens") or 0 for entry in models),
             "model_ms": sum(entry.get("latency_ms") or 0 for entry in models),
             "tool_ms": sum(entry.get("latency_ms") or 0 for entry in tools),
         }
@@ -100,6 +101,8 @@ class Ledger:
                 input_tokens=memory.input_tokens,
                 output_tokens=memory.output_tokens,
                 reasoning_tokens=memory.reasoning_tokens,
+                cached_tokens=memory.cached_tokens,
+                cache_write_tokens=memory.cache_write_tokens,
                 finish_reason=memory.finish_reason,
                 latency_ms=memory.latency_ms,
             )

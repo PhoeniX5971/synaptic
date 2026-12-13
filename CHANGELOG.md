@@ -2,6 +2,8 @@
 
 ## Unreleased — integration qualification
 
+- Prompt caching for every provider: `Model(prompt_cache=)` requests it where needed (Claude cache points, OpenAI cache key, xAI conversation ID) and `cached_tokens` / `cache_write_tokens` are reported everywhere.
+- Fixed: the Claude adapter failed on every call with Anthropic SDK 2, which removed `temperature`.
 - Journal: `Buffered` background writing (also for stores with async methods), `on_error` and `retry_after` so a failing store never stalls a run.
 - Opt-in persistence: `synaptic.persist(path_or_store)` journals every model request, response, error, retry, tool call and result, token counts and timings for any provider, with JSON-lines and SQLite stores, redaction, strict mode and session resume.
 - CI passes on Linux (CPython 3.11 to 3.14), macOS and Windows.

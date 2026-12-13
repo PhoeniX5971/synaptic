@@ -552,3 +552,19 @@ before out-of-context ones, which does not affect what is prunable.
 - `Journal(on_error=, retry_after=)`: on a failed inline write the handler replaces the
   warning (its own errors are swallowed) and writes are skipped for `retry_after`
   seconds, counted in `Journal.dropped`.
+
+## Prompt caching and cached-token counts
+
+- `ResponseMem` and the final `ResponseChunk` carry `cached_tokens` and
+  `cache_write_tokens`, both subsets of `input_tokens`, None when not reported. History
+  writes them only when known; ledger `model` entries and `summary()`, journal
+  `model_response` entries and `usage()`, and diagnostics include them.
+- Anthropic `input_tokens` is now input plus cache reads plus cache writes.
+- `Model(prompt_cache=...)` sets `adapter.prompt_cache`. Claude adds
+  `cache_control: {"type": "ephemeral"}` to the last tool, the system prompt (sent as a
+  text block) and the last block of the last message. OpenAI sends a string value as
+  `prompt_cache_key`; xAI as `conversation_id`. Other adapters ignore it.
+- The Claude adapter sends `temperature` only when the installed Anthropic SDK's
+  `messages.create` accepts it (SDK 2 removed it).
+- tests/test_sdk_signatures.py asserts that every argument each adapter sends is
+  accepted by the installed SDK method.

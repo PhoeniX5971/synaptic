@@ -107,13 +107,10 @@ class GeminiStream(BaseModel):
                 if inspect.isawaitable(result):
                     await result
 
-        tokens_in, tokens_out, reasoning = _usage.gemini(usage_metadata)
         yield ResponseChunk(
             text=accumulated_message,
             is_final=True,
             function_call=None,
-            input_tokens=tokens_in,
-            output_tokens=tokens_out,
-            reasoning_tokens=reasoning,
+            **_usage.gemini_fields(usage_metadata),
             finish_reason=finish_reason,
         )

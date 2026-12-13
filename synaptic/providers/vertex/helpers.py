@@ -10,6 +10,7 @@ from ...core.base import ResponseFormat, ResponseMem
 from ...core.tool import ToolCall
 from ...core.base.content import references, message_text
 from .._results import tool_response
+from .. import _usage
 
 
 def history_contents(history, role_map) -> List[Content]:
@@ -94,8 +95,7 @@ def response_mem(response) -> ResponseMem:
         message=message,
         created=created,
         tool_calls=calls,
-        input_tokens=getattr(um, "prompt_token_count", None),
-        output_tokens=getattr(um, "candidates_token_count", None),
+        **_usage.gemini_fields(um),
         finish_reason=str(response.candidates[0].finish_reason)
         if response.candidates
         else None,

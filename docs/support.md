@@ -104,6 +104,10 @@ events and the provider adapters are the established core.
 
 **Providers**
 
+- With Anthropic SDK 2, `temperature` is not sent to Claude: the SDK no longer accepts it.
+- Prompt caching is requested explicitly only for Claude; elsewhere it depends on the
+  provider's automatic caching, which Synaptic reports but does not control.
+
 - Vertex correlates tool results by function name; its SDK exposes no call ID.
 - `set_ensure_ascii` is process-wide, not per model.
 - Resource content references are preserved in history but rejected for provider submission.
