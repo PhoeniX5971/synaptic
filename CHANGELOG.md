@@ -2,6 +2,7 @@
 
 ## Unreleased — integration qualification
 
+- Live tool progress: `progress(fraction, message, partial)` from inside any tool emits `tool_progress` at once; MCP progress notifications are forwarded.
 - Structured approvals: a permission callback can return `Approval` to give the model a denial reason or run the call with edited arguments; `approval_requested` / `approval_resolved` events.
 - Steering: `agent.steer(message)` gives a running agent more input at its next turn boundary, from another task or thread; unreached input is saved with the session.
 - Tool use with provider reasoning now continues past the first turn: Claude thinking blocks and Gemini/Vertex thought signatures are kept and returned as the providers require.

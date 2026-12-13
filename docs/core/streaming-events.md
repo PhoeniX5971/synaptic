@@ -66,6 +66,8 @@ Async handlers are supported by `aemit`, which `Agent.arun` uses.
 - `tool_start`: before a tool runs.
 - `approval_requested`: a permission callback is about to be asked about a call.
 - `approval_resolved`: it answered; receives the call and the `Approval`.
+- `tool_progress`: a running tool reported progress; receives the call and a report with
+  `call_id`, `name`, `fraction`, `message`, `partial`.
 - `tool_end`: after a tool result or error. The observer's `result` copy carries
   `latency_ms`: executor time only, excluding policy and observer time (0 when denied).
 - `steer_applied`: input given with `agent.steer` was added to the conversation; receives

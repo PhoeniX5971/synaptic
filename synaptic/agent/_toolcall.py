@@ -1,5 +1,6 @@
 """One tool call: preparation, policy, execution and timing, for sync and async dispatch."""
 
+import asyncio
 import copy
 import inspect
 import time
@@ -11,6 +12,7 @@ from ..core.invocation import LocalExecutor
 from ..journal._journal import record as _record
 from ..logging import _bus
 from ..core.tool import ToolCall
+from ..core.progress import ProgressSink, reporting
 from .approval import verdict, wants_call_id
 
 
@@ -113,7 +115,7 @@ def _steps(agent, call, state=None, abort=None):
     start = time.monotonic()
     try:
         with _bus.current().scope(call_id=invocation.call_id):
-            value = yield "execute", executor, invocation
+            value = yield "execute", executor, invocation, call
     except Exception as error:
         receipt, returned = _failed(agent, call, error)
         if returned:
@@ -147,9 +149,25 @@ def _timed(agent, call, state=None, abort=None):
             elif step[0] == "permit":
                 reply = require_sync(permitted(agent, step[1]), "Async permission requires arun()")
             else:
-                reply = require_sync(step[1].execute(step[2]), "Async executor requires arun()")
+                emit = lambda *args: agent.events.emit("tool_progress", *args)  # noqa: E731
+                with reporting(ProgressSink(step[3], emit)):
+                    reply = require_sync(step[1].execute(step[2]), "Async executor requires arun()")
         except BaseException as error:
             failure = error
+
+
+async def _areport(agent, executor, invocation, call):
+    """Execute with live progress; every report is delivered before the outcome is."""
+
+    async def emit(*args):
+        await agent.events.aemit("tool_progress", *args)
+
+    sink = ProgressSink(call, emit, asyncio.get_running_loop())
+    try:
+        with reporting(sink):
+            return await executor.aexecute(invocation)
+    finally:
+        await sink.aclose()
 
 
 async def aexecute(agent, call, state=None, abort=None):
@@ -172,6 +190,6 @@ async def _atimed(agent, call, state=None, abort=None):
                 if inspect.isawaitable(reply):
                     reply = await reply
             else:
-                reply = await step[1].aexecute(step[2])
+                reply = await _areport(agent, *step[1:])
         except BaseException as error:
             failure = error

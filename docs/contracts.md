@@ -584,6 +584,21 @@ before out-of-context ones, which does not affect what is prunable.
   fresh retry allowance. `_start` returns to the primary model when fallbacks are set.
   A model already owned by the current run may be switched to.
 
+## Tool progress
+
+- `synaptic.progress(fraction=None, message=None, partial=None)` reports to the
+  `ProgressSink` bound, through a context variable, to the tool call executing in the
+  current context; it returns `False` and does nothing when there is none. The binding
+  follows worker threads started by `ThreadScheduler` and tasks created inside the tool.
+- The agent emits `tool_progress(call, report)` with `report = {"call_id", "name",
+  "fraction", "message", "partial"}`; `fraction` is clamped to 0–1. With `run()` it is
+  emitted inline from the tool's thread. With `arun()`/`astream()` reports are queued
+  to the event loop and delivered by a per-call task in order; that task is drained
+  before the call returns or raises, so every report precedes `tool_end`/`tool_error`.
+- Progress is not written to history, receipts, the ledger or the journal.
+- `MCPSession.call_tool` passes the SDK a progress callback that forwards to the sink
+  current when the call was made.
+
 ## Approvals
 
 - A permission callback may return `Approval(allow=True, reason=None, args=None)` (frozen;

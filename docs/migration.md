@@ -305,3 +305,8 @@ first output. Agents do not retry unless given `retry=`.
   and the `approval` journal kind. Bool callbacks are unchanged.
 - A permission callback that accepts `**kwargs` or a `call_id` parameter now receives
   `call_id`.
+
+## Tool progress
+
+- New: `synaptic.progress`, `ProgressSink`, the `tool_progress` event; MCP progress
+  notifications are forwarded. `Agent.notify` is unchanged (delivered after the batch).

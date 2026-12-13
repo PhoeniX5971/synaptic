@@ -120,6 +120,30 @@ response run together, up to `max_parallel_tools`; an unmarked call is a barrier
 alone, in order. Synchronous tool functions overlap only when the executor has a
 scheduler, e.g. `LocalExecutor(ThreadScheduler(...))`; otherwise they block the loop.
 
+## Progress from a running tool
+
+```python
+from synaptic import progress
+
+@autotool("Index a folder")
+def index(path: str) -> str:
+    files = list_files(path)
+    for done, file in enumerate(files, 1):
+        add_to_index(file)
+        progress(done / len(files), f"indexed {file}")
+    return f"{len(files)} files"
+
+agent.on("tool_progress", lambda call, report: show(report["fraction"], report["message"]))
+```
+
+`progress(fraction=None, message=None, partial=None)` can be called from the tool or
+from anything it calls; no parameter has to be passed down. `fraction` is the share done
+(clamped to 0–1), `message` a status line and `partial` a piece of output so far. Each
+report is delivered at once as a `tool_progress` event, in order and always before that
+call's `tool_end`. It works in async tools, in sync tools on worker threads, and for
+parallel calls, whose reports interleave. Outside a tool call it does nothing and
+returns `False`. Progress is for observers: the model sees only the tool's result.
+
 ## Failing tools
 
 `@autotool(..., errors="return")` sends this tool's exceptions to the model as an error

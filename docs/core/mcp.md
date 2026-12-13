@@ -22,6 +22,10 @@ await hub.close()
 and `mcp_unload_server`, so an agent can load servers on demand instead of having every
 tool declared up front.
 
+Progress notifications an MCP server sends during a tool call are delivered as
+`tool_progress` events on the agent running the call (`fraction` is progress over total
+when the server gives a total).
+
 ## Resources and prompts
 
 ```python

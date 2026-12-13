@@ -3,8 +3,9 @@
 import asyncio
 import copy
 import time
-from typing import Any
+from typing import Any, Optional
 
+from ..core import progress as _progress
 from ..logging import _bus
 from ._connection import Connection, ConnectionState
 from ._discovery import DiscoveryLimits, discover, list_all
@@ -81,8 +82,16 @@ class MCPSession(Connection):
     async def call_tool(self, name: str, arguments: dict) -> Any:
         """Call once; protocol/transport exceptions stay distinct from tool failures."""
         t0, attempt = time.monotonic(), self._attempt
+        sink = _progress.current()  # The SDK reports from its own task; capture the caller's.
+        extra = {}
+        if sink is not None:
+
+            async def forward(done: float, total: Optional[float] = None, message: Optional[str] = None):
+                sink.update(done / total if total else None, message)
+
+            extra["progress_callback"] = forward
         result = await self.request(
-            f"tool {name!r}", lambda session: session.call_tool(name, arguments=arguments)
+            f"tool {name!r}", lambda session: session.call_tool(name, arguments=arguments, **extra)
         )
         _bus.emit(
             {

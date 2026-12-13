@@ -31,6 +31,7 @@ from .agent.budget import Budget
 from .agent.session import BudgetExceeded
 from .core._execution_state import Pause
 from .agent import Approval, NotRunning
+from .core.progress import ProgressSink, progress
 
 
 def __getattr__(name):
@@ -89,6 +90,8 @@ __all__ = [
     "Pause",
     "NotRunning",
     "Approval",
+    "ProgressSink",
+    "progress",
     "MCPHub",
     "StdioMCPServer",
     "HttpMCPServer",

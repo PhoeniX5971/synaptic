@@ -11,9 +11,9 @@ import sys
 from pathlib import Path
 
 try:
-    from mcp.server.fastmcp import FastMCP
+    from mcp.server.fastmcp import Context, FastMCP
 except ImportError:  # MCP SDK 2 renamed it
-    from mcp.server.mcpserver import MCPServer as FastMCP
+    from mcp.server.mcpserver import Context, MCPServer as FastMCP
 
 state = Path(sys.argv[1])
 with (state / "starts").open("a") as log:
@@ -38,6 +38,13 @@ async def nap(seconds: float) -> str:
 @server.tool()
 async def pid() -> int:
     return os.getpid()
+
+
+@server.tool()
+async def count(steps: int, ctx: Context) -> str:
+    for step in range(1, steps + 1):
+        await ctx.report_progress(step, steps, f"step {step}")
+    return "counted"
 
 
 @server.tool()
