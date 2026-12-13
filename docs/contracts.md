@@ -99,6 +99,9 @@ cross-credential cache is shared. These are resource bounds, not throughput clai
 - `disconnect_server`: reject new work while draining, then close transport; retain
   catalog so a later call may establish a connection.
 - `remove_server`: drain/disconnect, remove configuration and catalog, invalidate wrappers.
+- `add_server(server)`: register a server on a hub in use, subject to `max_servers` and
+  unique names; a removed name may be reused, and tools published for the removed server
+  raise `RuntimeError` instead of reaching the new one. It connects on `load_server`.
 - `close`: stop new work, remove owned discovery/routing tools, attempt every session
   close; return grouped failures. A drain deadline still leads to a close attempt.
 

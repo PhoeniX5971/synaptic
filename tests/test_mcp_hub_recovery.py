@@ -304,3 +304,32 @@ def test_resources_and_prompts_through_the_hub_and_as_agent_tools(tmp_path):
             await hub.close()
 
     asyncio.run(run())
+
+
+def test_servers_can_be_added_to_a_hub_in_use_and_removed_names_reused(tmp_path):
+    async def run():
+        first, second = tmp_path / "one", tmp_path / "two"
+        first.mkdir(), second.mkdir()
+        hub = hub_for(first)
+        try:
+            await hub.load_server("srv")
+            hub.add_server(StdioMCPServer("more", sys.executable, [str(FIXTURE), str(second)]))
+            with pytest.raises(ValueError):
+                hub.add_server(StdioMCPServer("more", sys.executable, [str(FIXTURE), str(second)]))
+            assert "more__echo" in await hub.load_server("more")
+            assert await call(hub, "echo", text="still here") == "still here"
+            old = hub.registry.all()["more__echo"]
+            assert (await old.run(text="hi"))["content"][0]["text"] == "hi"
+
+            await hub.remove_server("more")
+            hub.add_server(StdioMCPServer("more", sys.executable, [str(FIXTURE), str(second)]))
+            await hub.load_server("more")
+            with pytest.raises(RuntimeError, match="removed"):
+                await old.run(text="stale")
+            fresh = hub.registry.all()["more__echo"]
+            assert (await fresh.run(text="again"))["content"][0]["text"] == "again"
+            assert starts(second) == 2
+        finally:
+            await hub.close()
+
+    asyncio.run(run())

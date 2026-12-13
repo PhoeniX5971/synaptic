@@ -38,11 +38,9 @@ class MCPHub(HubExtras):
         self._id = uuid4().hex
         self._locks = {}
         self._versions: dict[str, int] = {}
+        self._options, self._max_servers = options, max_servers
         for server in servers:
-            if server.name in self.sessions or len(self.sessions) >= max_servers:
-                raise ValueError("Duplicate server or maximum server count exceeded")
-            self.sessions[server.name] = MCPSession(server, **options)
-            self._locks[server.name] = asyncio.Lock()
+            self.add_server(server)
         self.runtime = HubRuntime(
             self.sessions,
             concurrency=concurrency,
@@ -66,6 +64,8 @@ class MCPHub(HubExtras):
                     session.catalog_stale = False
 
                 async def invoke(tool, arguments):
+                    if self.sessions.get(name) is not session:
+                        raise RuntimeError("MCP server was removed; this tool is no longer valid")
                     try:
                         return await self.runtime.call(name, tool, arguments)
                     finally:

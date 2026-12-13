@@ -2,6 +2,7 @@
 
 ## Unreleased — integration qualification
 
+- `MCPHub.add_server` registers a server on a hub that is already in use.
 - Live tool progress: `progress(fraction, message, partial)` from inside any tool emits `tool_progress` at once; MCP progress notifications are forwarded.
 - Structured approvals: a permission callback can return `Approval` to give the model a denial reason or run the call with edited arguments; `approval_requested` / `approval_resolved` events.
 - Steering: `agent.steer(message)` gives a running agent more input at its next turn boundary, from another task or thread; unreached input is saved with the session.

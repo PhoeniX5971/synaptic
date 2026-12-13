@@ -310,3 +310,8 @@ first output. Agents do not retry unless given `retry=`.
 
 - New: `synaptic.progress`, `ProgressSink`, the `tool_progress` event; MCP progress
   notifications are forwarded. `Agent.notify` is unchanged (delivered after the batch).
+
+## MCP hub
+
+- New: `MCPHub.add_server(server)`. A tool published for a server that was later
+  removed now raises `RuntimeError` when called, also if the name was added again.

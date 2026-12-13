@@ -1,16 +1,37 @@
 """MCP resources and prompts through the hub, with the same limits and recovery as tools."""
 
+import asyncio
 from typing import Any, List, Optional
 
 from ..core.tool import Tool
+from .session import MCPSession
 
 
 class HubExtras:
     runtime: Any
     sessions: dict
 
+    _locks: dict
+    _options: dict
+    _max_servers: int
+
     def _session(self, name: str) -> Any:
         raise NotImplementedError
+
+    def add_server(self, server: Any) -> None:
+        """Register a server with the hub, also while it is in use; load it to offer its tools.
+
+        A name removed earlier may be used again. Tools published for the removed server
+        stay invalid: they refuse to run instead of reaching the new one.
+        """
+        if server.name in self.sessions or len(self.sessions) >= self._max_servers:
+            raise ValueError("Duplicate server or maximum server count exceeded")
+        self.sessions[server.name] = MCPSession(server, **self._options)
+        self._locks[server.name] = asyncio.Lock()
+        runtime = getattr(self, "runtime", None)
+        if runtime is not None:
+            runtime.sessions = self.sessions
+            runtime.draining.discard(server.name)
 
     async def _ask(self, server: str, method: str, *arguments: Any) -> Any:
         self._session(server)

@@ -26,6 +26,14 @@ Progress notifications an MCP server sends during a tool call are delivered as
 `tool_progress` events on the agent running the call (`fraction` is progress over total
 when the server gives a total).
 
+Servers can be added to and removed from a hub that is already in use:
+
+```python
+hub.add_server(StdioMCPServer("files", "files-mcp"))
+await hub.load_server("files")      # connect and offer its tools
+await hub.remove_server("files")    # disconnect and withdraw them
+```
+
 ## Resources and prompts
 
 ```python
