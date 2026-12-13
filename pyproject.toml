@@ -21,7 +21,8 @@ gemini = ["google-genai>=1.61,<3"]
 vertex = ["google-cloud-aiplatform>=1.71,<3"]
 together = ["together>=2.2,<4"]
 xai = ["xai-sdk>=1.8,<2"]
-all = ["synaptic[mcp,openai,deepseek,claude,gemini,vertex,together,xai]"]
+otel = ["opentelemetry-api>=1.30,<2"]
+all = ["synaptic[mcp,openai,deepseek,claude,gemini,vertex,together,xai,otel]"]
 
 [dependency-groups]
 dev = [
@@ -31,6 +32,7 @@ dev = [
     "uvicorn==0.52.4",
     "starlette==1.6.0",
     "types-jsonschema==4.26.0.20260518",
+    "opentelemetry-sdk==1.46.1",
 ]
 
 [tool.setuptools.package-data]

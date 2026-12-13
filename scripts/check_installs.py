@@ -18,6 +18,7 @@ EXTRAS = {
     "vertex": "synaptic.providers.vertex",
     "together": "synaptic.providers.together",
     "xai": "synaptic.providers.xai",
+    "otel": "synaptic.journal.otel",
     "all": "synaptic.providers",
 }
 

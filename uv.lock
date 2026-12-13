@@ -2450,6 +2450,7 @@ all = [
     { name = "google-genai" },
     { name = "mcp" },
     { name = "openai" },
+    { name = "opentelemetry-api" },
     { name = "together" },
     { name = "xai-sdk" },
 ]
@@ -2468,6 +2469,9 @@ mcp = [
 openai = [
     { name = "openai" },
 ]
+otel = [
+    { name = "opentelemetry-api" },
+]
 together = [
     { name = "together" },
 ]
@@ -2481,6 +2485,7 @@ xai = [
 [package.dev-dependencies]
 dev = [
     { name = "mypy" },
+    { name = "opentelemetry-sdk" },
     { name = "pytest" },
     { name = "ruff" },
     { name = "starlette" },
@@ -2497,16 +2502,18 @@ requires-dist = [
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.30,<3" },
     { name = "openai", marker = "extra == 'deepseek'", specifier = ">=2.16,<4" },
     { name = "openai", marker = "extra == 'openai'", specifier = ">=2.16,<4" },
+    { name = "opentelemetry-api", marker = "extra == 'otel'", specifier = ">=1.30,<2" },
     { name = "pydantic", specifier = ">=2.12,<3" },
-    { name = "synaptic", extras = ["mcp", "openai", "deepseek", "claude", "gemini", "vertex", "together", "xai"], marker = "extra == 'all'" },
+    { name = "synaptic", extras = ["mcp", "openai", "deepseek", "claude", "gemini", "vertex", "together", "xai", "otel"], marker = "extra == 'all'" },
     { name = "together", marker = "extra == 'together'", specifier = ">=2.2,<4" },
     { name = "xai-sdk", marker = "extra == 'xai'", specifier = ">=1.8,<2" },
 ]
-provides-extras = ["mcp", "openai", "deepseek", "claude", "gemini", "vertex", "together", "xai", "all"]
+provides-extras = ["mcp", "openai", "deepseek", "claude", "gemini", "vertex", "together", "xai", "otel", "all"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "mypy", specifier = "==1.19.1" },
+    { name = "opentelemetry-sdk", specifier = "==1.46.1" },
     { name = "pytest", specifier = "==9.0.2" },
     { name = "ruff", specifier = "==0.15.6" },
     { name = "starlette", specifier = "==1.6.0" },

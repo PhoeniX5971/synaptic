@@ -2,6 +2,7 @@
 
 ## Unreleased — integration qualification
 
+- `synaptic.journal.otel.OpenTelemetryStore`: export runs, model calls and tool calls as OpenTelemetry spans (`otel` extra).
 - Reasoning (thinking) text surfaced uniformly: `response.reasoning`, `chunk.reasoning` and a `reasoning_delta` event.
 - Pause for a person and resume later: raise `Pause` from a tool or permission check, then `agent.resume(value, approve=)`, in the same process or after restoring the session.
 - Cost accounting (`Price`, `Prices`, `Journal(prices=)`), run budgets (`Budget`, `agent.spent`) and automatic fallback models (`Agent(fallbacks=)`).

@@ -611,3 +611,14 @@ before out-of-context ones, which does not affect what is prunable.
 - Gemini parts with `thought=True` are reasoning, no longer answer text.
 - Claude thinking blocks are not replayed to the API; extended thinking combined with
   tool use across turns may therefore be rejected by Anthropic.
+
+## OpenTelemetry store
+
+`OpenTelemetryStore.append` maps `run_start`/`run_end` to an `agent.run` span keyed by
+session ID, `model_request` with `model_response`/`model_error` to `model.call` keyed by
+model-call ID, and `tool_call` with `tool_result`/`tool_error` to `tool.call` keyed by
+call ID; span times come from the entries' `at`. A run started while a tool span with
+its `call_id` is open becomes that span's child. Other kinds become events on the run
+span. Outcomes other than `completed` and `paused` set error status. `read` returns an
+empty list; `close` ends spans still open. `opentelemetry-api` is imported lazily and is
+the `otel` extra.

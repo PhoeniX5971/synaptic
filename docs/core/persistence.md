@@ -136,6 +136,27 @@ Recording is never allowed to break a run unless you ask for that:
 `journal.failures` counts failed writes. With a buffered store, look at
 `journal.store.failures`, `.dropped` and `.pending`.
 
+## Sending runs to your tracing tool (OpenTelemetry)
+
+```python
+from synaptic.journal.otel import OpenTelemetryStore
+
+synaptic.persist(OpenTelemetryStore())        # install with: pip install "synaptic[otel]"
+```
+
+Each agent run becomes a span with its model calls and tool calls as child spans; a
+subagent's run nests under the tool call that started it. Model spans carry the model,
+provider, token counts, cost and timings; failures set the span's error status. Retries,
+handoffs, pauses and other entries appear as events on the run's span.
+
+It uses whatever tracer provider and exporter your application has configured, so runs
+show up beside your other traces. Only text, number and boolean fields become span
+attributes, so prompts and messages (text) are attached but tool arguments and
+structured results are not. Use `payloads=False` to keep content out of traces
+entirely. The store only writes: `journal.entries()` returns nothing, so pair it with a
+real store if you also want to read runs back. Wrap it in `Buffered(...)` like any other
+store.
+
 ## Your own storage
 
 ```python

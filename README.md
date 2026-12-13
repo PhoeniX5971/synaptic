@@ -17,7 +17,7 @@ Python 3.11+ is the declared floor. The test and typing gate passes on CPython 3
 CI also passes on macOS and Windows. Live provider services are unmeasured.
 Core installation (`pip install -e .`) includes no provider SDKs.
 Choose extras: `openai`, `deepseek`, `claude`, `gemini`, `vertex`, `together`, `xai`,
-`mcp`, or `all`. Pass credentials explicitly or configure the chosen SDK environment;
+`mcp`, `otel`, or `all`. Pass credentials explicitly or configure the chosen SDK environment;
 Synaptic does not load `.env` files. See [runtime contracts](docs/contracts.md),
 [migrations](docs/migration.md), and [measured support and limitations](docs/support.md).
 
