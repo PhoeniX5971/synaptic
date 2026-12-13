@@ -8,7 +8,7 @@ from typing import Any
 from ..logging import _bus
 from ._connection import Connection, ConnectionState
 from ._discovery import DiscoveryLimits, discover
-from .errors import MCPTransportError, classify_error
+from .errors import MCPTimeoutError, MCPTransportError, classify_error
 from .servers import MCPServer
 
 
@@ -48,10 +48,18 @@ class MCPSession(Connection):
         await self.connect()
         dispatch = (self._attempt, self.session, self._task)
         t0 = time.monotonic()
+        deadline = asyncio.timeout(self.request_timeout)
         try:
-            async with asyncio.timeout(self.request_timeout):
+            async with deadline:
                 result = await dispatch[1].call_tool(name, arguments=arguments)
         except Exception as exc:
+            if isinstance(exc, TimeoutError) and deadline.expired():
+                # Only this request was too slow: other calls on the connection go on.
+                raise MCPTimeoutError(
+                    f"MCP tool {name!r} did not answer within {self.request_timeout:g}s; "
+                    "it may still be running or have completed",
+                    dispatched=True,
+                ) from None
             error = classify_error(exc)
             if isinstance(error, MCPTransportError) and all(
                 old is current

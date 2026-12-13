@@ -479,3 +479,33 @@ before out-of-context ones, which does not affect what is prunable.
 - Replay takes a run's prompt only from an `input` entry recorded before its first
   `model` entry; a ledger records only while it is the agent's attached ledger.
 - `Todos` seeds its constructor items per session on first use.
+
+## MCP hub recovery, timeouts and catalog freshness
+
+- **Errors.** A server that fails to start raises `MCPTransportError` naming the server
+  and the innermost cause, with URL credentials and query strings removed and the
+  original exception not chained. A missing SDK still raises `ImportError`. A server
+  not ready within `connect_timeout` raises `MCPConnectTimeout` (both a transport error
+  and a `TimeoutError`). `MCPTimeoutError(dispatched=...)` covers deadlines: no free
+  hub slot (`dispatched=False`, nothing sent), a tool call exceeding `request_timeout`,
+  and an operation exceeding the hub `timeout` after it started (both
+  `dispatched=True`, outcome unknown).
+- **A slow call is not a dead connection.** A request timeout fails that call only;
+  the connection, other in-flight calls and the server process are untouched, and no
+  backoff is armed. Transport failures still invalidate the connection.
+- **Recovery.** Loading, refreshing and calling all reconnect a failed session, once
+  per server however many callers arrive together. Every connection failure, including
+  a failed reconnect, arms `reconnect_backoff`; during it calls fail fast without
+  starting the server.
+- **Deadlines.** Waiting for a hub slot and running the operation each get the full
+  hub `timeout`; queue time no longer eats into the call. `MCPHub(request_timeout=,
+  connect_timeout=)` set the per-call and per-start limits (defaults 30s and 10s).
+- **Catalog freshness.** After a reconnect or a `tools/list_changed` notification the
+  hub re-reads the server's tools and republishes them at the end of the next call on
+  that server; a failure to do so is reported as an `mcp.refresh_failed` diagnostic
+  and does not change the call's result. The `mcp_load_server` routing tool refreshes
+  a server that is already loaded.
+- **Isolation.** An idle connection whose close fails is dropped from the connection
+  count and reported (`mcp.evict_failed`); it no longer blocks other servers.
+- `repr()` of server definitions omits `headers` and `env`. `remove_server` on an
+  unknown name raises `ValueError`.

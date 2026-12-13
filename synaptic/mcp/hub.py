@@ -7,6 +7,7 @@ from .servers import MCPServer
 from .session import MCPSession
 from .tools import make_tool
 from ._hub_runtime import HubRuntime
+from ..logging import _bus
 
 
 class MCPHub:
@@ -21,7 +22,13 @@ class MCPHub:
         timeout=30.0,
         idle_timeout=300.0,
         reconnect_backoff=1.0,
+        request_timeout=None,
+        connect_timeout=None,
     ):
+        """`timeout` bounds a whole hub operation; `request_timeout` one tool call
+        (default 30s) and `connect_timeout` one server start (default 10s)."""
+        options = {"request_timeout": request_timeout, "connect_timeout": connect_timeout}
+        options = {key: value for key, value in options.items() if value is not None}
         if isinstance(max_servers, bool) or not isinstance(max_servers, int) or max_servers < 1:
             raise ValueError("max_servers must be a positive integer")
         self.registry = registry or ToolRegistry()
@@ -33,7 +40,7 @@ class MCPHub:
         for server in servers:
             if server.name in self.sessions or len(self.sessions) >= max_servers:
                 raise ValueError("Duplicate server or maximum server count exceeded")
-            self.sessions[server.name] = MCPSession(server)
+            self.sessions[server.name] = MCPSession(server, **options)
             self._locks[server.name] = asyncio.Lock()
         self.runtime = HubRuntime(
             self.sessions,
@@ -51,10 +58,17 @@ class MCPHub:
         async with self._locks[name]:
             version = self._versions.get(name, 0)
             async with self.runtime.operation(name):
-                tools = await session.list_tools(refresh=refresh)
+                await self.runtime.revive(name)  # A server that failed earlier gets another try.
+                stale = getattr(session, "catalog_stale", False)
+                tools = await session.list_tools(refresh=refresh or stale)
+                if stale:
+                    session.catalog_stale = False
 
                 async def invoke(tool, arguments):
-                    return await self.runtime.call(name, tool, arguments)
+                    try:
+                        return await self.runtime.call(name, tool, arguments)
+                    finally:
+                        await self._refresh_if_stale(name)
 
                 replacements = [make_tool(name, tool, session, invoke=invoke) for tool in tools]
                 names = [tool.name for tool in replacements]
@@ -70,6 +84,16 @@ class MCPHub:
 
                 self.registry.replace_owned((self._id, name), replacements, publish=publish)
                 return list(names)
+
+    async def _refresh_if_stale(self, name: str) -> None:
+        """Republish the catalog after a reconnect or a tools/list_changed notice."""
+        session = self.sessions.get(name)
+        if not getattr(session, "catalog_stale", False) or name not in self.loaded:
+            return
+        try:
+            await self.load_server(name, refresh=True)
+        except Exception as error:  # The triggering call's own outcome must stand.
+            _bus.emit({"type": "mcp.refresh_failed", "server": name, "error": type(error).__name__})
 
     async def load_all(self) -> Dict[str, List[str] | Exception]:
         """Bounded workers; per-server exceptions are returned alongside successful catalogs."""
@@ -96,6 +120,7 @@ class MCPHub:
 
     async def remove_server(self, name):
         """Drain, disconnect, remove registrations/config and invalidate stale wrappers."""
+        self._session(name)
         async with self._locks[name]:
             await self.disconnect_server(name)
             self.unload_server(name)
@@ -138,7 +163,8 @@ class MCPHub:
 
     def _load_tool(self) -> Tool:
         async def mcp_load_server(name: str) -> dict:
-            return {"server": name, "tools": await self.load_server(name)}
+            # Asking again for a loaded server re-reads its tool list.
+            return {"server": name, "tools": await self.load_server(name, name in self.loaded)}
 
         return Tool(
             name="mcp_load_server",

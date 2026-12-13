@@ -75,6 +75,17 @@ events and the provider adapters are the established core.
   not in-memory objects.
 - A parent's `abort` event reaches subagents, except through thread-scheduled sync tools.
 
+**MCP**
+
+- A tool call that exceeds `request_timeout` is abandoned, not undone: the server may
+  still finish it. Check `MCPTimeoutError.dispatched` before retrying anything with
+  side effects.
+- The hub's `concurrency` (default 4) is shared by all servers and by loading; slow
+  tools on one server can make others wait for a slot.
+- The tool list is refreshed after a reconnect or a server's change notice, at the end
+  of the next call, not instantly.
+- Only MCP 1.30 is supported; the 2.x client API is not.
+
 **Providers**
 
 - Vertex correlates tool results by function name; its SDK exposes no call ID.

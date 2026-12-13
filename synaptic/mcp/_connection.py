@@ -8,6 +8,7 @@ from typing import Any
 
 from ..logging import _bus
 from ._transport import open_transport
+from .errors import MCPConnectTimeout, MCPTransportError, startup_error
 from .servers import MCPServer, StdioMCPServer
 
 
@@ -50,6 +51,8 @@ class Connection:
         self._ready: asyncio.Event | None = None
         self._error: BaseException | None = None
         self.protocol_version: str | None = None
+        # Set when the server announces a new tool list or the connection is replaced.
+        self.catalog_stale = False
 
     async def connect(self) -> None:
         """Coalesce startup; failed attempts require explicit reconnect or close."""
@@ -72,7 +75,12 @@ class Connection:
         attempt = self._attempt
         attempt.waiters += 1
         try:
-            await asyncio.wait_for(attempt.ready.wait(), self.connect_timeout)
+            try:
+                await asyncio.wait_for(attempt.ready.wait(), self.connect_timeout)
+            except TimeoutError:
+                raise MCPConnectTimeout(
+                    f"MCP server {self.server.name!r} was not ready within {self.connect_timeout:g}s"
+                ) from None
             if attempt.error is not None:
                 raise attempt.error
             if self.state != ConnectionState.CONNECTED or self.session is None:
@@ -87,6 +95,7 @@ class Connection:
     async def reconnect(self) -> None:
         """Close the previous owner before starting one bounded fresh attempt."""
         await self.close()
+        self.catalog_stale = True  # A restarted server may offer different tools.
         await self.connect()
 
     async def close(self) -> None:
@@ -124,7 +133,9 @@ class Connection:
                 attempt.error or self._error or RuntimeError("MCP connection cancelled")
             )
         except Exception as exc:
-            attempt.error = exc
+            # A missing SDK is a setup error to surface as it is, not a connection to retry.
+            keep = isinstance(exc, (MCPTransportError, ImportError))
+            attempt.error = exc if keep else startup_error(self.server.name, exc)
         finally:
             self._error = attempt.error
             self.session = None
@@ -155,7 +166,7 @@ class Connection:
         async with open_transport(self.server) as (read, write):
             from mcp import ClientSession
 
-            async with ClientSession(read, write) as session:
+            async with ClientSession(read, write, message_handler=self._on_message) as session:
                 async with asyncio.timeout(self.connect_timeout):
                     initialized = await session.initialize()
                 self.protocol_version = str(initialized.protocolVersion)
@@ -168,3 +179,9 @@ class Connection:
                     await asyncio.sleep(self.health_interval)
                     async with asyncio.timeout(self.request_timeout):
                         await session.send_ping()
+
+    async def _on_message(self, message: Any) -> None:
+        """Note a tools/list_changed notification; the hub refreshes on the next call."""
+        root = getattr(message, "root", message)
+        if type(root).__name__ == "ToolListChangedNotification":
+            self.catalog_stale = True

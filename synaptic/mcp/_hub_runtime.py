@@ -5,6 +5,9 @@ import math
 import time
 from contextlib import asynccontextmanager
 
+from ..logging import _bus
+from .errors import MCPTimeoutError
+
 
 class HubRuntime:
     def __init__(
@@ -36,7 +39,16 @@ class HubRuntime:
         self.lock = asyncio.Lock()
         self.connected, self.draining = set(), set()
         self.active, self.used, self.failures = {}, {}, {}
+        self._reviving: dict = {}
         self.closed = False
+
+    async def _evict(self, name):
+        """Close an idle connection; a close that fails must not block other servers."""
+        try:
+            await self.sessions[name].close()
+        except Exception as error:
+            _bus.emit({"type": "mcp.evict_failed", "server": name, "error": type(error).__name__})
+        self.connected.discard(name)
 
     async def reserve(self, name):
         async with self.lock:
@@ -51,38 +63,61 @@ class HubRuntime:
                     and not self.active.get(old)
                     and now - self.used.get(old, now) >= self.idle_timeout
                 ):
-                    await self.sessions[old].close()
-                    self.connected.discard(old)
+                    await self._evict(old)
             if name not in self.connected and len(self.connected) >= self.max_connections:
                 idle = [old for old in self.connected if not self.active.get(old)]
                 if not idle:
                     raise RuntimeError("MCP connection capacity reached")
-                old = min(idle, key=lambda item: self.used.get(item, 0))
-                await self.sessions[old].close()
-                self.connected.discard(old)
+                await self._evict(min(idle, key=lambda item: self.used.get(item, 0)))
             self.connected.add(name)
             self.used[name] = now
 
     @asynccontextmanager
     async def operation(self, name):
-        async with asyncio.timeout(self.timeout):
-            async with self.slots:
+        """One bounded operation. Waiting for a slot and running it have separate deadlines."""
+        try:
+            async with asyncio.timeout(self.timeout):
+                await self.slots.acquire()
+        except TimeoutError:
+            raise MCPTimeoutError(
+                f"MCP hub had no free slot within {self.timeout:g}s; nothing was sent to {name!r}",
+                dispatched=False,
+            ) from None
+        deadline = asyncio.timeout(self.timeout)
+        try:
+            async with deadline:
                 await self.reserve(name)
                 self.active[name] = self.active.get(name, 0) + 1
                 try:
                     yield
-                except (ConnectionError, TimeoutError):
+                except ConnectionError:  # A slow request is not a reason to back off.
                     self.failures[name] = time.monotonic() + self.reconnect_backoff
                     raise
                 finally:
                     self.active[name] -= 1
                     self.used[name] = time.monotonic()
+        except TimeoutError:
+            if not deadline.expired():  # A request or connect timeout raised inside.
+                raise
+            raise MCPTimeoutError(
+                f"MCP operation on {name!r} exceeded {self.timeout:g}s after it started; "
+                "its outcome is unknown",
+                dispatched=True,
+            ) from None
+        finally:
+            self.slots.release()
+
+    async def revive(self, name):
+        """Reconnect a failed session once, however many callers arrive together."""
+        session = self.sessions[name]
+        async with self._reviving.setdefault(name, asyncio.Lock()):
+            if getattr(session, "state", None) == "failed":
+                await session.reconnect()
+        return session
 
     async def call(self, name, tool, arguments):
         async with self.operation(name):
-            session = self.sessions[name]
-            if getattr(session, "state", None) == "failed":
-                await session.reconnect()
+            session = await self.revive(name)
             return await session.call_tool(tool, arguments)
 
     async def disconnect(self, name):

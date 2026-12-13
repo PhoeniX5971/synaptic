@@ -229,3 +229,15 @@ first output. Agents do not retry unless given `retry=`.
 - `Session.extensions["final"]` is cleared at the start of each run.
 - A subagent that exhausts its turns raises `RuntimeError` in the lead, not
   `BudgetExceeded`.
+
+## MCP hub corrections
+
+- Startup failures are `MCPTransportError` (a `ConnectionError`) with a readable cause
+  instead of a raw exception group; code matching the raw SDK exception types at
+  startup should match `MCPTransportError`. `ImportError` for a missing SDK is unchanged.
+- A tool call that exceeds `request_timeout` now raises `MCPTimeoutError` (still a
+  `TimeoutError`) and no longer closes the connection or fails sibling calls.
+- A full hub raises `MCPTimeoutError` with `dispatched=False` instead of a bare
+  `TimeoutError`.
+- New `MCPHub(request_timeout=, connect_timeout=)`; new exports `MCPTimeoutError`.
+- `repr(HttpMCPServer)` / `repr(StdioMCPServer)` no longer show headers or env.
