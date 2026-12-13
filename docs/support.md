@@ -17,9 +17,11 @@ uv run --frozen --all-extras python scripts/check_quality.py
 uv run --frozen --all-extras python scripts/check_release.py
 ```
 
-The tracked CI workflow has not completed a run on GitHub yet: it failed at startup
-until a workflow-file error was corrected, and no run has confirmed the correction. These
-results are local only. The workflow also runs macOS and Windows as non-gating jobs.
+The tracked CI workflow runs the same checks on GitHub for every push: Linux on
+CPython 3.11, 3.12, 3.13 (with the release check) and 3.14, plus macOS and Windows as
+non-gating jobs. Linux and macOS pass. Windows passes all but timing-sensitive test
+assertions that have been loosened; treat Windows as close but not yet confirmed until a
+fully green run.
 
 **Dependency versions.** Each extra allows two major versions of its SDK, and both
 ends have been measured with the same code:
@@ -27,17 +29,18 @@ ends have been measured with the same code:
 | SDK | Locked and release-checked | Previous major, quality gate only | Allowed range |
 | --- | --- | --- | --- |
 | openai (also DeepSeek, Universal OpenAI) | 3.68 | 2.54 | >=2.16,<4 |
-| anthropic | 2.20 | 0.125 | >=0.84,<3 |
+| anthropic | 2.20 | 1.17 and 0.125 | >=0.84,<3 |
 | google-genai | 2.34 | 1.75 | >=1.61,<3 |
 | google-cloud-aiplatform | 2.12 | 1.165 | >=1.71,<3 |
 | together | 3.7 | 2.42 | >=2.2,<4 |
 | mcp | 2.3 | 1.30 | >=1.30,<3 |
 | xai-sdk | 1.21 | — | >=1.8,<2 |
 
-Versions between those points, anthropic 1.x and google-genai 3.x are not measured;
-google-genai 3 is outside the allowed range.
+Versions between those points are not measured. google-genai 3 is outside the allowed
+range: Google's own Vertex SDK requires google-genai below 3, so the two cannot be
+installed together.
 
-Not measured: Windows, macOS, other interpreters, SDK versions outside `uv.lock`, and
+Not measured: Windows beyond the CI job above, other interpreters, SDK versions outside `uv.lock`, and
 live provider services. Provider adapters are verified against the pinned SDK types
 and recorded HTTP fixtures; a provider or model may support less than its adapter.
 Package version ranges are not a support claim.

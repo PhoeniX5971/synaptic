@@ -14,7 +14,8 @@ pip install -e ".[openai]"
 
 Python 3.11+ is the declared floor. The test and typing gate passes on CPython 3.11,
 3.12, 3.13 and 3.14 on Linux x86_64 with the pinned SDKs; installs are checked on 3.13.
-Windows, macOS and live provider services are unmeasured.
+CI also passes on macOS; Windows is close but not yet fully green. Live provider
+services are unmeasured.
 Core installation (`pip install -e .`) includes no provider SDKs.
 Choose extras: `openai`, `deepseek`, `claude`, `gemini`, `vertex`, `together`, `xai`,
 `mcp`, or `all`. Pass credentials explicitly or configure the chosen SDK environment;
@@ -109,6 +110,5 @@ GNU General Public License v3.0. See the repository license for details.
 See [CONTRIBUTING](CONTRIBUTING.md), [security reporting](SECURITY.md),
 [release guidance](docs/releasing.md) and [changelog](CHANGELOG.md). The
 [tracked qualification workflow](.github/workflows/qualification.yml) runs the frozen
-gates. Every run so far failed at startup because of a workflow-file error; that
-error is fixed in the file, but no run has confirmed it yet, so all results are local. Try the credential-free
+gates on every push. Try the credential-free
 [offline example](examples/offline.py) for tools and serialized recovery receipts.

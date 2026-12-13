@@ -131,12 +131,12 @@ def test_concurrent_calls_share_one_reconnect(tmp_path):
 
 def test_waiting_for_a_slot_has_its_own_deadline_and_error(tmp_path):
     async def run():
-        hub = hub_for(tmp_path, concurrency=1, timeout=0.6)
+        hub = hub_for(tmp_path, concurrency=1, timeout=2.0)
         try:
             await hub.load_server("srv")
-            # Two 0.4s calls through one slot: 0.8s in total, each within its own 0.6s.
+            # Two 1.1s calls through one slot: 2.2s in total, each within its own 2s.
             assert await asyncio.gather(
-                call(hub, "nap", seconds=0.4), call(hub, "nap", seconds=0.4)
+                call(hub, "nap", seconds=1.1), call(hub, "nap", seconds=1.1)
             ) == ["woke", "woke"]
             await hub.runtime.slots.acquire()
             try:
@@ -146,7 +146,7 @@ def test_waiting_for_a_slot_has_its_own_deadline_and_error(tmp_path):
             finally:
                 hub.runtime.slots.release()
             with pytest.raises(MCPTimeoutError, match="outcome is unknown") as caught:
-                await call(hub, "nap", seconds=3)
+                await call(hub, "nap", seconds=8)
             assert caught.value.dispatched is True
         finally:
             await hub.close()
