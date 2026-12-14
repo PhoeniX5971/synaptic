@@ -143,7 +143,10 @@ class Buffered:
                 self._failed(error, argument)
                 with self._changed:
                     self._busy = False  # The entry stays at the head of the queue for a retry.
-                    self._changed.wait(self.retry_after)
+                    retry_at = time.monotonic() + self.retry_after
+                    # New entries also notify this condition; they must not cut the pause short.
+                    while not self._closed and (left := retry_at - time.monotonic()) > 0:
+                        self._changed.wait(left)
                     if self._closed:
                         self._queue.clear()
                         self._changed.notify_all()

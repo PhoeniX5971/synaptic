@@ -161,3 +161,29 @@ def test_inline_store_failures_can_be_handled_and_backed_off():
         raise RuntimeError("handler bug")
 
     assert tooled(Journal(Broken(), on_error=bad_handler)).run("go").message == "done"
+
+
+def test_new_entries_do_not_cut_the_retry_pause_short():
+    attempts = []
+
+    class Dead:
+        def append(self, entry):
+            attempts.append(entry)
+            raise ConnectionError("unreachable")
+
+        def read(self, **filters):
+            return []
+
+        def close(self):
+            pass
+
+    store = Buffered(Dead(), retry_after=60, on_error=lambda error, entry: None)
+    store.append({"n": 0})
+    deadline = time.monotonic() + 2
+    while not attempts and time.monotonic() < deadline:
+        time.sleep(0.005)
+    for n in range(1, 20):  # Each append wakes the writer; it must go back to waiting.
+        store.append({"n": n})
+        time.sleep(0.005)
+    assert len(attempts) == 1 and store.failures == 1
+    store.close(timeout=0.2)

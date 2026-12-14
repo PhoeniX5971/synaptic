@@ -2,6 +2,7 @@
 
 ## Unreleased — integration qualification
 
+- Fixed: a buffered journal store that was failing retried on every new entry instead of waiting `retry_after`.
 - `Todos(model_items=...)` can make items the model adds itself binding.
 - Fixed: a server re-added to an MCP hub under a removed name started inside the old server's reconnect backoff.
 - Compaction: `Compaction(summarizer, policy)` keeps a long conversation inside the context window by replacing older history with one structured summary; token-sized kept tail, safe cuts, folding, chunking, truncation fallback, events and records. Also usable without an agent through `Compactor`.
