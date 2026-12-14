@@ -27,14 +27,22 @@ class Todos(Extension):
     `placement="message"` (default) shows the list as the last message of each request,
     leaving the system prompt stable for provider prompt caching. `"instructions"`
     appends it to the system prompt instead. Neither is stored in history.
+
+    `model_items` decides how items the model adds with `todo_add` bind the run:
+    `"optional"` (default) never, `"skippable"` until done or skipped, `"required"`
+    until done.
     """
 
     name = "todos"
 
-    def __init__(self, items: Iterable[Todo] = (), placement: str = "message"):
+    def __init__(
+        self, items: Iterable[Todo] = (), placement: str = "message", model_items: str = "optional"
+    ):
         if placement not in ("message", "instructions"):
             raise ValueError("placement must be message or instructions")
-        self._initial, self.placement = list(items), placement
+        if model_items not in ("optional", "skippable", "required"):
+            raise ValueError("model_items must be optional, skippable or required")
+        self._initial, self.placement, self.model_items = list(items), placement, model_items
         self._tools = [
             self._tool("todo_add", "Add an item to your todo list.", self._add, {"text": {"type": "string"}}, ["text"]),
             self._tool(
@@ -118,7 +126,9 @@ class Todos(Extension):
         return f"Required todo items are not done: {listed}. Do them and mark them done first."
 
     def _add(self, text: str) -> str:
-        return f"Added as {self.add(Todo(text)).id}."
+        binding = self.model_items != "optional"
+        added = self.add(Todo(text, required=binding, skippable=self.model_items == "skippable"))
+        return f"Added as {added.id}." + (" It must be finished before you can end." if binding else "")
 
     def _update(self, id: str, status: str, note: str = "") -> str:
         item = next((item for item in self._stored() if item["id"] == id), None)

@@ -323,3 +323,10 @@ first output. Agents do not retry unless given `retry=`.
   `compaction` ledger/journal kind.
 - New extension hooks `before_turn` / `abefore_turn`; existing extensions are unaffected.
 - Responses kept across a compaction carry `extensions["usage_stale"]`.
+
+## Todos and hub follow-ups
+
+- New: `Todos(model_items="optional" | "skippable" | "required")`; the default keeps
+  model-added items optional as before.
+- Fixed: a server added to a hub under a name that was removed no longer inherits the
+  removed server's reconnect backoff.

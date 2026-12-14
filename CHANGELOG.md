@@ -2,6 +2,8 @@
 
 ## Unreleased — integration qualification
 
+- `Todos(model_items=...)` can make items the model adds itself binding.
+- Fixed: a server re-added to an MCP hub under a removed name started inside the old server's reconnect backoff.
 - Compaction: `Compaction(summarizer, policy)` keeps a long conversation inside the context window by replacing older history with one structured summary; token-sized kept tail, safe cuts, folding, chunking, truncation fallback, events and records. Also usable without an agent through `Compactor`.
 - Extensions can act at each turn boundary with `before_turn` / `abefore_turn`.
 - `MCPHub.add_server` registers a server on a hub that is already in use.

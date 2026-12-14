@@ -112,3 +112,29 @@ def test_budget_exhaustion_leaves_open_items_readable():
     assert [item.id for item in todos.open_required()] == ["r1"]
     assert agent.session.extensions["todos"]["items"][0]["status"] == "open"
     assert agent.session.outcome == "exhausted"
+
+
+@pytest.mark.parametrize("mode, skip_allowed", [("skippable", True), ("required", False)])
+def test_items_the_model_adds_can_bind_the_run(mode, skip_allowed):
+    events = []
+    model = scripted(
+        [],
+        [ToolCall("todo_add", {"text": "Write the tests"}, id="a1")],
+        "all done",                      # refused: its own item is still open
+        [update("t1", "skipped")],
+        [update("t1", "done")],
+        "really done",
+    )
+    todos = Todos(model_items=mode)
+    agent = Agent(model, extensions=[todos])
+    agent.on("todo_added", events.append)
+    assert agent.run("go").message == "really done"
+    history = agent.session.history.entries
+    assert history[1].tool_results[0]["result"] == "Added as t1. It must be finished before you can end."
+    assert (events[0]["required"], events[0]["skippable"]) == (True, skip_allowed)
+    refusal = [m.message for m in history if "Required todo items are not done: t1" in (m.message or "")]
+    assert len(refusal) == 1
+    skipped = history[4].tool_results[0]
+    assert ("result" in skipped) is skip_allowed and ("cannot be skipped" in skipped.get("error", "")) is not skip_allowed
+    with pytest.raises(ValueError):
+        Todos(model_items="always")

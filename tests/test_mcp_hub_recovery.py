@@ -333,3 +333,22 @@ def test_servers_can_be_added_to_a_hub_in_use_and_removed_names_reused(tmp_path)
             await hub.close()
 
     asyncio.run(run())
+
+
+def test_a_name_added_again_does_not_inherit_the_removed_servers_backoff(tmp_path):
+    async def run():
+        hub = MCPHub([StdioMCPServer("srv", "synaptic-no-such-command", [])],
+                     reconnect_backoff=60.0, connect_timeout=5.0)
+        try:
+            with pytest.raises(Exception):
+                await hub.load_server("srv")
+            with pytest.raises(ConnectionError, match="backoff"):
+                await hub.load_server("srv")
+            await hub.remove_server("srv")
+            hub.add_server(StdioMCPServer("srv", sys.executable, [str(FIXTURE), str(tmp_path)]))
+            assert "srv__echo" in await hub.load_server("srv")
+            assert await call(hub, "echo", text="hi") == "hi"
+        finally:
+            await hub.close()
+
+    asyncio.run(run())

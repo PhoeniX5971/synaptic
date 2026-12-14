@@ -68,7 +68,9 @@ agent = Agent(model, extensions=[todos, FinalAnswer(Report)])
 
 - Statuses are `open`, `in_progress`, `done` and `skipped`. A required item can only be
   skipped if it was created with `skippable=True`.
-- Items the model adds itself are never required.
+- Items the model adds itself are not required by default. `Todos(model_items="skippable")`
+  holds the run to them until each is done or skipped, and `model_items="required"`
+  until each is done, so an agent that writes its own plan must finish it.
 - If the model tries to finish with a required item open, whether by plain text or by a
   final-answer tool, it is told which items are open and the run continues. If
   `max_turns` runs out, `BudgetExceeded` is raised as usual and `todos.open_required()`

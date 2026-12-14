@@ -482,6 +482,12 @@ before out-of-context ones, which does not affect what is prunable.
 - Replay takes a run's prompt only from an `input` entry recorded before its first
   `model` entry; a ledger records only while it is the agent's attached ledger.
 - `Todos` seeds its constructor items per session on first use.
+- `Todos(model_items=)`: items from `todo_add` are created `required=False` for
+  `"optional"` (default), `required=True, skippable=True` for `"skippable"` and
+  `required=True, skippable=False` for `"required"`; `before_finish` then treats them
+  like constructor items.
+- `MCPHub.add_server` clears the hub's learned state for that name (reconnect backoff,
+  idle time, revive lock), so a name that was removed starts as a new server.
 
 ## MCP hub recovery, timeouts and catalog freshness
 

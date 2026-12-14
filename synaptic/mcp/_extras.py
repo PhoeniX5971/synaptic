@@ -31,7 +31,7 @@ class HubExtras:
         runtime = getattr(self, "runtime", None)
         if runtime is not None:
             runtime.sessions = self.sessions
-            runtime.draining.discard(server.name)
+            runtime.forget(server.name)  # No backoff or idle history from an earlier server.
 
     async def _ask(self, server: str, method: str, *arguments: Any) -> Any:
         self._session(server)

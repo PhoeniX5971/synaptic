@@ -43,6 +43,14 @@ class HubRuntime:
         self._drains: dict = {}
         self.closed = False
 
+    def forget(self, name) -> None:
+        """Drop what was learned about a name, so a server added under it starts as new."""
+        self.draining.discard(name)
+        for learned in (self.failures, self.used, self._reviving):
+            learned.pop(name, None)
+        if not self.active.get(name):
+            self.active.pop(name, None)
+
     async def _evict(self, name):
         """Close an idle connection; a close that fails must not block other servers."""
         try:
