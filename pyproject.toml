@@ -5,11 +5,24 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "synaptic"
 version = "0.1.0"
-description = "An orchestration framework for large language models"
+description = "A framework for LLM agents: one API across providers, a controllable tool loop, and an optional record of every run"
 readme = "README.md"
 license = {file = "LICENSE"}
-authors = [{ name = "phoenix5971" }]
+authors = [{ name = "PhoeniX5971" }]
 requires-python = ">=3.11"
+keywords = ["llm", "agents", "ai", "tool-calling", "mcp", "openai", "anthropic", "gemini"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
 dependencies = ["pydantic>=2.12,<3", "jsonschema>=4.26,<5"]
 
 [project.optional-dependencies]
@@ -23,6 +36,12 @@ together = ["together>=2.2,<4"]
 xai = ["xai-sdk>=1.8,<2"]
 otel = ["opentelemetry-api>=1.30,<2"]
 all = ["synaptic[mcp,openai,deepseek,claude,gemini,vertex,together,xai,otel]"]
+
+[project.urls]
+Repository = "https://github.com/PhoeniX5971/synaptic"
+Documentation = "https://github.com/PhoeniX5971/synaptic/tree/main/docs"
+Issues = "https://github.com/PhoeniX5971/synaptic/issues"
+Changelog = "https://github.com/PhoeniX5971/synaptic/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [

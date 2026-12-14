@@ -1,8 +1,11 @@
 # Contributing
 
-Start with [documentation](docs/README.md), [support and limitations](docs/support.md) and
-[runtime contracts](docs/contracts.md). Use uv 0.12.10 and CPython 3.13.8 on Linux
-for the currently qualified baseline:
+Read the [documentation](docs/README.md), [support and limitations](docs/support.md)
+and [runtime contracts](docs/contracts.md) first.
+
+## Setup and checks
+
+The measured baseline is uv 0.12.10 with CPython 3.13.8 on Linux.
 
 ```sh
 uv sync --frozen --all-extras --python 3.13.8
@@ -10,22 +13,32 @@ uv run --frozen --all-extras python scripts/check_quality.py
 uv run --frozen --all-extras python scripts/check_release.py
 ```
 
-The first command set checks every runtime module, fatal lint and deterministic tests.
-The release check builds wheel/sdist, verifies typing metadata, then tests ten isolated
-installs, downstream valid/invalid typing and the [offline example](examples/offline.py).
-Build/install checks download dependencies; fixtures never need provider credentials.
-Local subprocess, loopback and thread permissions are required. Do not run live examples
-or include `.env`, credentials, raw logs or customer histories in a contribution.
+- `check_quality.py` runs lint, type checking of the whole package and the test suite.
+- `check_release.py` builds the wheel and sdist, installs core and every extra in
+  isolated environments, type-checks a downstream consumer and runs the
+  [offline example](examples/offline.py) from the installed package. It downloads
+  dependencies.
 
-For a bug, provide a minimal public-API reproduction, expected/actual behavior, exact
-Python/platform/SDK versions and sanitized diagnostics. Add a regression that fails
-before the fix. API changes must update contracts, migration notes and qualification;
-retain prior recovery, ownership and replay guarantees. Keep changed source modules
-focused and at most 200 lines. Do not hide owned typing errors with broad ignores.
+Tests need no provider credentials and no network beyond loopback. They start local
+subprocesses and threads. [CI](.github/workflows/qualification.yml) runs the same checks
+on every push.
 
-Keep changes cohesive and preserve unrelated work. Update architecture/rationale when
-ownership changes and append meaningful validation to the progress log. The tracked
-[CI workflow](.github/workflows/qualification.yml) runs the same checks; its presence
-does not establish a successful remote run or qualification on another platform.
-See [security reporting](SECURITY.md) for sensitive reports and [release guidance](docs/releasing.md)
-for maintainer-only versioning/publication steps. Only the maintainer publishes.
+## Reporting a bug
+
+Give a minimal reproduction that uses the public API, what you expected, what happened,
+and your Python, platform and SDK versions. Remove credentials and private data from
+anything you attach.
+
+## Changes
+
+- Add a test that fails before the fix or feature and passes after it.
+- A change to public behaviour updates the [contracts](docs/contracts.md), the
+  [migration notes](docs/migration.md) and the [changelog](CHANGELOG.md).
+- Keep source modules focused, at most 200 lines.
+- Do not silence type errors with broad ignores.
+- Keep a change to one purpose and leave unrelated code as it is.
+- Never commit `.env` files, credentials, raw logs or conversation transcripts. The
+  [live examples](examples/README.md) are not part of the checks.
+
+Security problems go through [SECURITY.md](SECURITY.md). Versioning and publication are
+described in [release guidance](docs/releasing.md) and done by the maintainer.

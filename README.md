@@ -1,119 +1,167 @@
 # Synaptic
 
-Synaptic is a small Python framework for building LLM applications with a
-provider-neutral `Model`, typed conversation memory, tool/function calling,
-multi-turn agents, streaming events, and lightweight workflow helpers.
+[![Qualification](https://github.com/PhoeniX5971/synaptic/actions/workflows/qualification.yml/badge.svg)](https://github.com/PhoeniX5971/synaptic/actions/workflows/qualification.yml)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
+![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue)
+
+A Python framework for building LLM agents: one API across providers, a tool loop you
+can watch, steer and stop, and an optional complete record of every run.
+
+The core depends on two packages (`pydantic`, `jsonschema`). Provider SDKs, MCP and
+OpenTelemetry are extras you install only when you use them.
+
+```python
+from synaptic import Agent, Model, Provider, autotool
+
+@autotool("Look up the weather in a city")
+def weather(city: str) -> str:
+    return f"18°C and clear in {city}"
+
+model = Model(Provider.CLAUDE, "claude-sonnet-5-5", api_key="...")
+agent = Agent(model, tools=[weather])
+
+print(agent.run("Should I take a coat to Lisbon?").message)
+```
+
+Change `Provider.CLAUDE` to `OPENAI`, `GEMINI`, `VERTEX`, `XAI`, `DEEPSEEK`, `TOGETHER`
+or `UNIVERSAL_OPENAI` (any OpenAI-compatible server, such as vLLM or Ollama) and the rest
+of the code stays the same.
 
 ## Install
 
 ```bash
-git clone https://github.com/PhoeniX5971/synaptic.git
-cd synaptic
-pip install -e ".[openai]"
+pip install "synaptic[openai] @ git+https://github.com/PhoeniX5971/synaptic.git"
 ```
 
-Python 3.11+ is the declared floor. The test and typing gate passes on CPython 3.11,
-3.12, 3.13 and 3.14 on Linux x86_64 with the pinned SDKs; installs are checked on 3.13.
-CI also passes on macOS and Windows. Live provider services are unmeasured.
-Core installation (`pip install -e .`) includes no provider SDKs.
-Choose extras: `openai`, `deepseek`, `claude`, `gemini`, `vertex`, `together`, `xai`,
-`mcp`, `otel`, or `all`. Pass credentials explicitly or configure the chosen SDK environment;
-Synaptic does not load `.env` files. See [runtime contracts](docs/contracts.md),
-[migrations](docs/migration.md), and [measured support and limitations](docs/support.md).
+Extras: `openai`, `deepseek`, `claude`, `gemini`, `vertex`, `together`, `xai`, `mcp`,
+`otel`, or `all`. Python 3.11 or newer. Credentials are passed explicitly or read by the
+provider's SDK; Synaptic never loads `.env` files.
 
-## First Model Call
+## What you get
 
-```python
-from synaptic import Model, Provider
+**One model API**
 
-model = Model(
-    provider=Provider.OPENAI,
-    model="gpt-4o-mini",
-    api_key="...",
-    instructions="Answer briefly.",
-)
+- `invoke`, `ainvoke` and `astream` behave the same on every provider, with uniform
+  token counts (input, output, reasoning, cached), reasoning text and prompt caching.
+- Structured output from a Pydantic class or JSON schema.
+- Tools from plain functions with `@autotool`; the schema comes from the type hints.
 
-res = model.invoke("What is Synaptic?")
-print(res.message)
-```
+**An agent loop you control**
 
-## Tools
+- [Steer](docs/core/agent.md#steering) a running agent with new input, without stopping it.
+- [Approvals](docs/core/agent.md#permission-callback): allow, deny with a reason the
+  model reads, or run the call with edited arguments.
+- [Pause for a person](docs/core/agent.md#waiting-for-a-person) and resume later, in the
+  same process or another one.
+- [Budgets](docs/core/agent.md#budgets) for tokens, cost, time and tool calls;
+  [fallback models](docs/core/agent.md#fallback-models) and retries when a call fails.
+- [Subagents](docs/core/agent.md#subagents), model handoff mid-run, and parallel
+  dispatch for tools marked safe.
+- [Events](docs/core/streaming-events.md) for text, reasoning, tool start, progress and
+  end, with timings.
 
-```python
-from synaptic import Model, Provider, autotool
+**Long-running work**
 
-@autotool("Add two integers")
-def add(a: int, b: int) -> int:
-    return a + b
+- [Compaction](docs/core/compaction.md) summarizes older history so a conversation stays
+  inside the context window, without splitting a tool call from its result.
+- [Todos](docs/core/extensions.md#todo-lists) the run cannot finish without,
+  [skills](docs/core/extensions.md#skills) that load instructions and tools on demand,
+  and [final answers](docs/core/extensions.md#final-answers) validated against a schema.
+- Sessions serialize to JSON and resume, including a run interrupted mid-tool.
 
-model = Model(
-    provider=Provider.OPENAI,
-    model="gpt-4o-mini",
-    api_key="...",
-    tools=[add],
-    autorun=True,
-)
+**A record of everything**
 
-res = model.invoke("Use the add tool for 2 + 3")
-print(res.tool_calls)
-print(res.tool_results)
-```
+- [Persistence](docs/core/persistence.md) is one line, and off until you add it: every
+  model request, response, error, retry, tool call, token count and timing, to SQLite,
+  JSON lines or your own store.
+- Export the same data as [OpenTelemetry](docs/core/persistence.md#sending-runs-to-your-tracing-tool-opentelemetry) spans.
+- The [ledger](docs/core/ledger.md) can fork, replay and compare runs.
 
-## Agent Loop
+**MCP**
 
-Use `Agent` when tools should feed back into the model until the answer is
-finished.
+- [`MCPHub`](docs/core/mcp.md) connects stdio and HTTP servers, exposes their tools,
+  resources and prompts, reconnects after failures, and can add or remove servers while
+  agents are using it.
 
-```python
-from synaptic import Agent
+## A few examples
 
-agent = Agent(model, tools=[add], max_turns=5)
-res = agent.run("Calculate 2 + 3 and explain the result")
-print(res.message)
-```
-
-## Streaming
+Stream an agent and watch its tools:
 
 ```python
-async for chunk in model.astream("Write a haiku"):
+agent.on("tool_start", lambda call: print("calling", call.name, call.args))
+
+async for chunk in agent.astream("Compare the weather in Lisbon and Oslo"):
     print(chunk.text, end="")
 ```
 
-## Main Concepts
+End a run with a typed result:
 
-- `Model`: one provider/model configuration.
-- `Agent`: multi-turn tool loop around a model.
-- `Tool` / `autotool`: expose Python functions to providers.
-- `ToolRegistry`: isolate tools per test, user, tenant, or session.
-- `History`: sliding-window memory used as provider context.
-- `Session`: state and history container for agent runs.
-- `EventBus`: subscribe to agent text/tool/step events, with tool and model latency.
-- `Flow` / `Pipeline`: lightweight sync/async workflow helpers.
-- `Ledger`: append-only record of runs with storage sink, fork, replay and compare.
-- Persistence: `synaptic.persist("runs.db")` records every model call, tool call, error,
-  retry and token count to a store you choose; off unless enabled.
-- Compaction: `Compaction(summarizer, policy)` summarizes older history so long
-  conversations stay inside the context window; opt-in.
-- Run control: steer a running agent (`agent.steer`), structured approvals (`Approval`)
-  and live tool progress (`progress`).
-- Extensions: `FinalAnswer` (structured result that ends a run), `Todos` (plan with
-  required items) and `Skills` (instructions and tools loaded on demand), or your own.
-- Agent control: task state, context compiler, model handoff, subagents, parallel tools,
-  and tool failures returned to the model on request.
+```python
+from pydantic import BaseModel
+from synaptic import FinalAnswer
+
+class Report(BaseModel):
+    title: str
+    score: int
+
+agent = Agent(model, extensions=[FinalAnswer(Report, required=True)])
+report = agent.run("Review the document").output      # a Report
+```
+
+Put a person in the loop:
+
+```python
+from synaptic import Approval
+
+def review(tool_name, args):
+    if tool_name == "delete_file":
+        return Approval.deny("Deleting files is not allowed here")
+    return True
+
+agent = Agent(model, tools=tools, permission=review)
+```
+
+Record every run and read back what it cost:
+
+```python
+import synaptic
+
+journal = synaptic.persist("runs.db")
+agent.run("Summarise the open tickets")
+print(journal.usage())      # calls, tokens, cost, time, errors, retries
+```
+
+More in [`examples/`](examples/): one that runs with no credentials, and four that run
+against a provider of your choice.
 
 ## Documentation
 
-Start with [`docs/README.md`](docs/README.md). The docs cover every public
-surface needed to use Synaptic without prior knowledge.
+- [Quickstart](docs/quickstart.md) and [overview](docs/Overview.md)
+- Guides: [models](docs/core/model.md), [tools](docs/core/tool.md),
+  [agents](docs/core/agent.md), [memory](docs/core/memory.md),
+  [streaming and events](docs/core/streaming-events.md),
+  [extensions](docs/core/extensions.md), [persistence](docs/core/persistence.md),
+  [compaction](docs/core/compaction.md), [MCP](docs/core/mcp.md),
+  [ledger](docs/core/ledger.md), [flows](docs/core/flows.md)
+- [Providers](docs/providers/index.md) and the [provider matrix](docs/provider-matrix.md)
+- [Runtime contracts](docs/contracts.md): the exact behaviour of execution, events,
+  history and providers
+
+## Status
+
+Synaptic is pre-1.0 (version 0.1.0) and its interfaces can still change; see the
+[changelog](CHANGELOG.md) and [migration notes](docs/migration.md).
+
+Every push runs lint, full-package type checking and the test suite on Linux (CPython
+3.11 to 3.14), macOS and Windows. Each provider extra accepts two major versions of its
+SDK, and both have been measured with the same code. The tests use recorded and scripted
+provider responses; runs against the live provider services have not been measured yet,
+so read [support and limitations](docs/support.md) before relying on it in production.
+
+## Contributing
+
+See [CONTRIBUTING](CONTRIBUTING.md) and [security reporting](SECURITY.md).
 
 ## License
 
-GNU General Public License v3.0. See the repository license for details.
-
-## Contributing and release status
-
-See [CONTRIBUTING](CONTRIBUTING.md), [security reporting](SECURITY.md),
-[release guidance](docs/releasing.md) and [changelog](CHANGELOG.md). The
-[tracked qualification workflow](.github/workflows/qualification.yml) runs the frozen
-gates on every push. Try the credential-free
-[offline example](examples/offline.py) for tools and serialized recovery receipts.
+[GNU General Public License v3.0](LICENSE).

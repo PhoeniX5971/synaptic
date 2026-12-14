@@ -2,6 +2,7 @@
 
 ## Unreleased — integration qualification
 
+- Repository tidy-up: new README, four provider examples in `examples/live/` that the test suite runs against a scripted model, old scratch scripts and an unused screenshot removed, package metadata added.
 - Fixed: a buffered journal store that was failing retried on every new entry instead of waiting `retry_after`.
 - `Todos(model_items=...)` can make items the model adds itself binding.
 - Fixed: a server re-added to an MCP hub under a removed name started inside the old server's reconnect backoff.

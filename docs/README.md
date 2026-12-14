@@ -23,7 +23,7 @@ Provider-specific notes:
 - [`providers/openai.md`](providers/openai.md)
 - [`providers/gemini.md`](providers/gemini.md)
 
-Runnable examples live in [`examples/`](examples/).
+Runnable examples live in [`examples/`](../examples/README.md).
 
 ## Reference
 

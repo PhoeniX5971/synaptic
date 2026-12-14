@@ -1,23 +1,23 @@
-# Security reporting
+# Security
 
-This is a pre-1.0 framework with no promised security-maintenance window or response SLA.
-The currently qualified development baseline and exact dependency/platform limits are
-recorded in [support](docs/support.md). Version ranges do not establish
-security support for every dependency release, platform or live provider.
+## Reporting a vulnerability
 
-A maintainer-approved private reporting route has not yet been designated. Before a
-public release, the maintainer must choose, enable and verify one and update this file.
-Do not send sensitive vulnerability details, credentials, transcripts or exploit payloads
-to public issues. A public issue may request a private reporting route without disclosing
-technical details. No email address or enabled private advisory channel is claimed here.
+Please do not put vulnerability details, credentials, transcripts or exploit payloads
+in a public issue. Open an issue that asks for a private contact, without technical
+details, and the maintainer will arrange one.
 
-Once a private route is confirmed, reports should include affected versions, a minimal
-sanitized reproduction, impact, relevant configuration and any proposed mitigation.
-Coordinate disclosure with the maintainer; do not test third-party provider accounts or
-systems without their authorization.
+A useful report has the affected version or commit, a minimal sanitized reproduction,
+the impact and any mitigation you know of. Do not test provider accounts or systems you
+are not authorized to test.
 
-Synaptic executes tools authorized by its consumer; it is not a sandbox. Provider
-credentials, execution grants, host isolation, durable effect recording and incident
-response remain application responsibilities. Cancellation cannot undo an admitted
-remote effect or running thread. See [contracts](docs/contracts.md) and
-[known limitations](docs/support.md) before deployment.
+Synaptic is pre-1.0 and offers no response-time guarantee or security-maintenance
+window. The environments it is measured on are listed in [support](docs/support.md).
+
+## What Synaptic does not do
+
+Synaptic runs the tools your application gives it; it is not a sandbox. Provider
+credentials, permission policy, host isolation and recording of external effects are
+the application's responsibility. Cancelling a run cannot undo a remote effect that was
+already sent, or stop a thread that is already running. See
+[runtime contracts](docs/contracts.md) and [limitations](docs/support.md) before
+deploying.
