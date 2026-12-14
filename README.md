@@ -4,6 +4,8 @@
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue)
 
+**[Documentation](https://synaptic-wiki.vercel.app)** · [Guides](https://synaptic-wiki.vercel.app/docs/intro) · [API reference](https://synaptic-wiki.vercel.app/api/intro)
+
 A Python framework for building LLM agents: one API across providers, a tool loop you
 can watch, steer and stop, and an optional complete record of every run.
 
@@ -136,6 +138,10 @@ More in [`examples/`](examples/): one that runs with no credentials, and four th
 against a provider of your choice.
 
 ## Documentation
+
+The full documentation, with guides, an API reference and search, is at
+**[synaptic-wiki.vercel.app](https://synaptic-wiki.vercel.app)**. The same material is
+in this repository:
 
 - [Quickstart](docs/quickstart.md) and [overview](docs/Overview.md)
 - Guides: [models](docs/core/model.md), [tools](docs/core/tool.md),

@@ -39,7 +39,7 @@ all = ["synaptic[mcp,openai,deepseek,claude,gemini,vertex,together,xai,otel]"]
 
 [project.urls]
 Repository = "https://github.com/PhoeniX5971/synaptic"
-Documentation = "https://github.com/PhoeniX5971/synaptic/tree/main/docs"
+Documentation = "https://synaptic-wiki.vercel.app"
 Issues = "https://github.com/PhoeniX5971/synaptic/issues"
 Changelog = "https://github.com/PhoeniX5971/synaptic/blob/main/CHANGELOG.md"
 
