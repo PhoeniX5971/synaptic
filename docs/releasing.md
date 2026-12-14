@@ -20,7 +20,7 @@ Synaptic follows semantic versioning.
 
 1. Review [support and limitations](support.md), [contracts](contracts.md) and the
    [changelog](../CHANGELOG.md). Set the version and update the migration notes.
-2. Confirm how vulnerabilities are reported in [SECURITY.md](../SECURITY.md).
+2. Confirm that private vulnerability reporting, described in [SECURITY.md](../SECURITY.md), is still enabled.
 3. On the release revision, run the commands in [CONTRIBUTING.md](../CONTRIBUTING.md):
    `check_quality.py` and `check_release.py`.
 4. Push, and wait for CI to pass on that exact revision.

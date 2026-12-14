@@ -2,9 +2,10 @@
 
 ## Reporting a vulnerability
 
-Please do not put vulnerability details, credentials, transcripts or exploit payloads
-in a public issue. Open an issue that asks for a private contact, without technical
-details, and the maintainer will arrange one.
+Report it privately through GitHub: on the repository's
+[Security tab](https://github.com/PhoeniX5971/synaptic/security), choose
+"Report a vulnerability". Please do not put vulnerability details, credentials,
+transcripts or exploit payloads in a public issue.
 
 A useful report has the affected version or commit, a minimal sanitized reproduction,
 the impact and any mitigation you know of. Do not test provider accounts or systems you
