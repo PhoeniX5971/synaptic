@@ -34,8 +34,8 @@ pip install "synaptic[openai] @ git+https://github.com/PhoeniX5971/synaptic.git"
 ```
 
 Extras: `openai`, `deepseek`, `claude`, `gemini`, `vertex`, `together`, `xai`, `mcp`,
-`otel`, or `all`. Python 3.11 or newer. Credentials are passed explicitly or read by the
-provider's SDK; Synaptic never loads `.env` files.
+`otel`, or `all`. Python 3.11 or newer. Pass credentials with `api_key=`; Synaptic never
+loads `.env` files.
 
 ## What you get
 
@@ -91,7 +91,8 @@ Stream an agent and watch its tools:
 agent.on("tool_start", lambda call: print("calling", call.name, call.args))
 
 async for chunk in agent.astream("Compare the weather in Lisbon and Oslo"):
-    print(chunk.text, end="")
+    if not chunk.is_final:          # the final chunk repeats the whole text
+        print(chunk.text, end="")
 ```
 
 End a run with a typed result:

@@ -28,7 +28,8 @@ ResponseChunk(
 
 ```python
 async for chunk in model.astream("Write a status update"):
-    print(chunk.text, end="")
+    if not chunk.is_final:          # the final chunk repeats the whole text
+        print(chunk.text, end="")
 ```
 
 ## Abort Streaming

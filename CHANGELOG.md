@@ -2,6 +2,8 @@
 
 ## Unreleased — integration qualification
 
+- Fixed: compacting an empty history raised `IndexError`.
+- Docs: streaming examples skip the final chunk (it repeats the whole text); the Flow and Pipeline examples now run as written.
 - Repository tidy-up: new README, four provider examples in `examples/live/` that the test suite runs against a scripted model, old scratch scripts and an unused screenshot removed, package metadata added.
 - Fixed: a buffered journal store that was failing retried on every new entry instead of waiting `retry_after`.
 - `Todos(model_items=...)` can make items the model adds itself binding.

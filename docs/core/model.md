@@ -179,7 +179,8 @@ it in `journal.usage()`, or to a `Budget` to cap what a run may spend.
 
 ```python
 async for chunk in model.astream("Tell me a story"):
-    print(chunk.text, end="")
+    if not chunk.is_final:          # the final chunk repeats the whole text
+        print(chunk.text, end="")
 ```
 
 Pass an `asyncio.Event` as `abort=` to stop a stream.

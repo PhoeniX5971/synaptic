@@ -22,6 +22,8 @@ def choose(entries: list, start: int, policy: CompactionPolicy) -> int:
     Keeps about `keep_tokens` of the newest memories and always the newest one. Prefers
     to start the kept part at a user turn when that still keeps at least half of it.
     """
+    if len(entries) <= start:
+        return start
     last = len(entries) - 1
     limit = next((i for i in range(start, len(entries)) if not settled(entries[i])), last)
     sizes = [policy.count(memory) for memory in entries]

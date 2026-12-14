@@ -22,6 +22,7 @@ def review(text):
     res = reviewer.invoke(text)
     return res.message
 
+flow.entry("draft")
 final = flow.run("Synaptic")
 ```
 
@@ -34,9 +35,10 @@ Use `await flow.arun(...)` when nodes are async.
 ```python
 from synaptic.run import Pipeline
 
-pipeline = Pipeline()
-pipeline.step(lambda x: x.strip())
-pipeline.step(lambda x: x.upper())
+pipeline = Pipeline([
+    lambda x: x.strip(),
+    lambda x: x.upper(),
+])
 
 print(pipeline.run(" hello "))
 ```

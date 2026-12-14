@@ -53,7 +53,8 @@ sends an OpenAI `json_schema` response format so the output is constrained to it
 
 ```python
 async for chunk in model.astream("Stream this"):
-    print(chunk.text, end="")
+    if not chunk.is_final:          # the final chunk repeats the whole text
+        print(chunk.text, end="")
 ```
 
 The OpenAI adapter uses the async OpenAI client for streaming.

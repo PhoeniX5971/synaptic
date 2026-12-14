@@ -237,3 +237,10 @@ def test_a_model_as_summarizer_is_called_without_its_own_conversation():
     assert seen["instructions"] == "" and seen["history"] == 0
     assert "<transcript>" in seen["prompt"] and "Pay particular attention to: names" in seen["prompt"]
     assert summarizer.instructions == "You are a pirate." and len(summarizer.history.entries) == 1
+
+
+def test_an_empty_history_has_nothing_to_compact():
+    compactor, history = Compactor(Fake(), CompactionPolicy()), History()
+    assert compactor.pending(history) == 0 and choose([], 0, CompactionPolicy()) == 0
+    compactor.compact(history)
+    assert history.entries == []

@@ -108,7 +108,8 @@ Tools run one at a time unless you opt in on both sides:
 
 ```python
 @autotool("Fetch a URL", parallel=True)
-async def fetch(url: str) -> str: ...
+async def fetch(url: str) -> str:
+    return await download(url)
 
 agent = Agent(model, tools=[fetch], max_parallel_tools=4)
 await agent.arun("Compare these three pages ...")
