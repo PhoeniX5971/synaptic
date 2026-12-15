@@ -1,7 +1,6 @@
-import inspect
-from ..core._awaitables import require_sync
-from .scheduling import call_async
 from dataclasses import dataclass
+
+from ._stages import Staged
 from typing import Any, Callable, Dict, List, Optional
 
 
@@ -18,7 +17,7 @@ class NodeResult:
     next: Optional[str] = None
 
 
-class Flow:
+class Flow(Staged):
     """
     Simple directed agent graph.
 
@@ -53,6 +52,7 @@ class Flow:
     def __init__(self, max_steps: int = 50, scheduler=None):
         self.scheduler = scheduler
         self._nodes: Dict[str, Callable] = {}
+        self._next: Dict[str, Any] = {}
         self._entry: Optional[str] = None
         self.max_steps = max_steps
 
@@ -65,57 +65,41 @@ class Flow:
 
         return decorator
 
-    def add(self, name: str, fn: Callable) -> None:
-        """Register a node without using the decorator syntax."""
+    def add(self, name: str, fn: Any, next: Any = None) -> None:
+        """Register a node: a callable or an agent.
+
+        `next` names the node that follows when the node does not return a NodeResult,
+        as an agent never does. It may be a function of the node's output.
+        """
         self._nodes[name] = fn
+        if next is not None:
+            self._next[name] = next
 
     def entry(self, name: str) -> None:
         """Set the entry-point node."""
         self._entry = name
 
-    def run(self, state: Any) -> Any:
-        """Run the flow synchronously. Raises RuntimeError if async nodes are used."""
-        current = self._resolve_entry()
+    def _first(self) -> str:
+        return self._resolve_entry()
 
-        for _ in range(self.max_steps):
-            node = self._get_node(current)
-            result = node(state)
+    def _lookup(self, name: str) -> Callable:
+        return self._get_node(name)
 
-            require_sync(result, f"Node '{current}' is async — use arun() instead of run().")
+    def _limit(self) -> int:
+        return self.max_steps
 
-            if isinstance(result, NodeResult):
-                state = result.output
-                if result.next is None:
-                    return state
-                current = result.next
-            else:
-                return result
+    def _advance(self, name: str, result: Any):
+        """(state for the next node, its name or None to stop)."""
+        if isinstance(result, NodeResult):
+            return result.output, result.next
+        following = self._next.get(name)
+        return result, following(result) if callable(following) else following
 
-        raise RuntimeError(
-            f"Flow exceeded max_steps={self.max_steps}. "
-            "Increase max_steps or check for routing cycles."
-        )
+    def _sync_error(self, name: str) -> str:
+        return f"Node '{name}' is async — use arun() instead of run()."
 
-    async def arun(self, state: Any) -> Any:
-        """Run the flow asynchronously. Works with both sync and async nodes."""
-        current = self._resolve_entry()
-
-        for _ in range(self.max_steps):
-            node = self._get_node(current)
-            result = await call_async(node, state, scheduler=self.scheduler)
-
-            if inspect.isawaitable(result):
-                result = await result
-
-            if isinstance(result, NodeResult):
-                state = result.output
-                if result.next is None:
-                    return state
-                current = result.next
-            else:
-                return result
-
-        raise RuntimeError(
+    def _too_long(self) -> str:
+        return (
             f"Flow exceeded max_steps={self.max_steps}. "
             "Increase max_steps or check for routing cycles."
         )
@@ -131,7 +115,7 @@ class Flow:
         return self._nodes[name]
 
 
-class Pipeline:
+class Pipeline(Staged):
     """
     Linear sequence of steps — each step receives the previous step's output.
 
@@ -149,21 +133,39 @@ class Pipeline:
         final = await pipeline.arun("Write a report on climate change.")
     """
 
-    def __init__(self, steps: List[Callable], scheduler=None):
+    def __init__(self, steps: List[Any], scheduler=None):
         self.scheduler = scheduler
         self.steps = steps
 
-    def run(self, state: Any) -> Any:
-        for step in self.steps:
-            result = step(state)
-            require_sync(result, "Async step detected — use arun() instead of run().")
-            state = result
-        return state
+    def _named(self) -> Dict[str, Any]:
+        """Stages by name: the name given in a (name, step) pair, otherwise step_N."""
+        named: Dict[str, Any] = {}
+        for index, step in enumerate(self.steps, 1):
+            name, step = step if isinstance(step, tuple) else (f"step_{index}", step)
+            if name in named:
+                raise ValueError(f"Duplicate stage name '{name}'")
+            named[name] = step
+        return named
 
-    async def arun(self, state: Any) -> Any:
-        for step in self.steps:
-            result = await call_async(step, state, scheduler=self.scheduler)
-            if inspect.isawaitable(result):
-                result = await result
-            state = result
-        return state
+    def _first(self) -> Optional[str]:
+        return next(iter(self._named()), None)
+
+    def _lookup(self, name: str) -> Any:
+        named = self._named()
+        if name not in named:
+            raise ValueError(f"Stage '{name}' not found. Stages: {list(named)}")
+        return named[name]
+
+    def _limit(self) -> int:
+        return len(self.steps)
+
+    def _advance(self, name: str, result: Any):
+        names = list(self._named())
+        position = names.index(name) + 1
+        return result, names[position] if position < len(names) else None
+
+    def _sync_error(self, name: str) -> str:
+        return "Async step detected — use arun() instead of run()."
+
+    def _too_long(self) -> str:
+        return "Pipeline did not finish within its own steps"

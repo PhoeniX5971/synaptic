@@ -2,6 +2,7 @@
 
 ## Unreleased — integration qualification
 
+- Agents as `Pipeline` steps and `Flow` nodes: `astream` yields every stage's chunks tagged with the stage, `stage_start` / `stage_end` events, one journal run for all stages, abort, and a paused stage pauses and resumes the pipeline. `Flow.add(name, agent, next=...)`; `start=` begins at a named stage.
 - Fixed: compacting an empty history raised `IndexError`.
 - Docs: streaming examples skip the final chunk (it repeats the whole text); the Flow and Pipeline examples now run as written.
 - Repository tidy-up: new README, four provider examples in `examples/live/` that the test suite runs against a scripted model, old scratch scripts and an unused screenshot removed, package metadata added.
