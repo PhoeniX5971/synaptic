@@ -8,7 +8,7 @@ from pydantic import BaseModel
 import synaptic
 from synaptic import Agent, FinalAnswer, Journal, Pause, ToolCall
 from synaptic.journal import MemoryStore
-from synaptic.run import Flow, Pipeline
+from synaptic.run import Flow, Pipeline, Stage
 from tests.test_execution_recovery import make_tool
 from tests.test_tool_errors_and_guards import scripted
 
@@ -157,3 +157,69 @@ def test_flow_routes_agent_nodes_with_next():
 
     assert [c.extensions["stage"] for c in chunks if c.is_final] == ["draft", "fix", "publish"]
     assert flow.result == "live" and asked(publish) == ["good draft"]
+
+
+def test_steps_share_one_context_without_passing_it_through_their_output():
+    research, write = pair()
+    context = {"question": "why?"}
+
+    def count(state, shared):
+        shared["rounds"] = shared.get("rounds", 0) + 1
+        return state
+
+    pipeline = Pipeline([
+        ("research", Stage(research, save="notes")),
+        ("count", count),
+        ("write", Stage(write, prompt=lambda state, shared: f"{shared['question']} / {shared['notes']}")),
+    ])
+
+    assert pipeline.run("topic", context=context) == "article"
+    assert context == {"question": "why?", "notes": "notes", "rounds": 1}
+    assert asked(write) == ["why? / notes"]
+
+
+def test_async_steps_and_routes_read_the_context_and_each_run_gets_its_own():
+    flow, seen = Flow(), []
+
+    async def bump(state, shared):
+        shared["rounds"] = shared.get("rounds", 0) + 1
+        seen.append(shared)
+        return state + 1
+
+    flow.add("bump", bump, next=lambda state, shared: "bump" if shared["rounds"] < 3 else None)
+    flow.add("old", lambda state: state, next=lambda state: None)
+    flow.entry("bump")
+
+    assert asyncio.run(flow.arun(0)) == 3 and asyncio.run(flow.arun(10)) == 13
+    assert seen[0] is not seen[-1] and seen[-1] == {"rounds": 3}
+    assert flow.run("same", start="old") == "same"
+
+
+def test_an_object_context_is_saved_by_attribute_and_journalled_per_stage():
+    class Shared(BaseModel):
+        notes: str = ""
+
+    research, write = pair()
+    shared, flow = Shared(), Flow()
+    flow.add("research", research, next="write", save="notes")
+    flow.add("write", write)
+    flow.entry("research")
+    journal = synaptic.persist(Journal(MemoryStore()))
+    try:
+        flow.run("topic", context=shared)
+    finally:
+        synaptic.persist(None)
+
+    ends = [e for e in journal.entries() if e["kind"] == "stage_end"]
+    assert shared.notes == "notes"
+    assert [e.get("context") for e in ends] == [{"notes": "notes"}, {"notes": "notes"}]
+
+
+def test_a_paused_run_keeps_its_context_until_it_is_resumed():
+    context = {}
+    pipeline = Pipeline([lambda s, shared: shared.update(seen=s) or s,
+                         Stage(asking_agent([]), save="answer")])
+
+    assert pipeline.run("go", context=context) is None and pipeline.paused["stage"] == "step_2"
+    assert pipeline.resume("yes") == "approved notes"
+    assert context == {"seen": "go", "answer": "approved notes"}

@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from ._stage_values import Stage, wants_context
 from ._stages import Staged
 from typing import Any, Callable, Dict, List, Optional
 
@@ -51,7 +52,7 @@ class Flow(Staged):
 
     def __init__(self, max_steps: int = 50, scheduler=None):
         self.scheduler = scheduler
-        self._nodes: Dict[str, Callable] = {}
+        self._nodes: Dict[str, Any] = {}
         self._next: Dict[str, Any] = {}
         self._entry: Optional[str] = None
         self.max_steps = max_steps
@@ -65,13 +66,15 @@ class Flow(Staged):
 
         return decorator
 
-    def add(self, name: str, fn: Any, next: Any = None) -> None:
+    def add(self, name: str, fn: Any, next: Any = None, *, prompt=None, save=None) -> None:
         """Register a node: a callable or an agent.
 
         `next` names the node that follows when the node does not return a NodeResult,
-        as an agent never does. It may be a function of the node's output.
+        as an agent never does. It may be a function of the node's output, or of the
+        output and the run's context. `prompt(state, context)` builds the node's input
+        and `save` names the context key that receives its output.
         """
-        self._nodes[name] = fn
+        self._nodes[name] = fn if prompt is None and save is None else Stage(fn, prompt, save)
         if next is not None:
             self._next[name] = next
 
@@ -82,18 +85,20 @@ class Flow(Staged):
     def _first(self) -> str:
         return self._resolve_entry()
 
-    def _lookup(self, name: str) -> Callable:
+    def _lookup(self, name: str) -> Any:
         return self._get_node(name)
 
     def _limit(self) -> int:
         return self.max_steps
 
-    def _advance(self, name: str, result: Any):
+    def _advance(self, name: str, result: Any, context: Any = None):
         """(state for the next node, its name or None to stop)."""
         if isinstance(result, NodeResult):
             return result.output, result.next
         following = self._next.get(name)
-        return result, following(result) if callable(following) else following
+        if callable(following):
+            following = following(result, context) if wants_context(following) else following(result)
+        return result, following
 
     def _sync_error(self, name: str) -> str:
         return f"Node '{name}' is async — use arun() instead of run()."
@@ -109,7 +114,7 @@ class Flow(Staged):
             raise ValueError("No entry node set. Call flow.entry('node_name') first.")
         return self._entry
 
-    def _get_node(self, name: str) -> Callable:
+    def _get_node(self, name: str) -> Any:
         if name not in self._nodes:
             raise ValueError(f"Node '{name}' not found. Registered nodes: {list(self._nodes)}")
         return self._nodes[name]
@@ -159,7 +164,7 @@ class Pipeline(Staged):
     def _limit(self) -> int:
         return len(self.steps)
 
-    def _advance(self, name: str, result: Any):
+    def _advance(self, name: str, result: Any, context: Any = None):
         names = list(self._named())
         position = names.index(name) + 1
         return result, names[position] if position < len(names) else None

@@ -88,6 +88,44 @@ flow.add("publish", publisher)
 flow.entry("draft")
 ```
 
+### Shared context
+
+Besides the output handed from one stage to the next, every run has one shared context
+that any stage can read and change. Pass your own dict or object with `context=`;
+without one, each run gets an empty dict.
+
+```python
+from synaptic.run import Flow
+
+def count(state, context):                     # a second parameter receives the context
+    context["rounds"] = context.get("rounds", 0) + 1
+    return state
+
+flow = Flow()
+flow.add("research", researcher, save="notes", next="write")
+flow.add("write", writer, next="count",
+         prompt=lambda state, context: f"{context['question']}\n\nNotes:\n{context['notes']}")
+flow.add("count", count, next=lambda state, context: None if context["rounds"] >= 3 else "write")
+flow.entry("research")
+
+context = {"question": "What changed in solid-state batteries?"}
+article = await flow.arun(context["question"], context=context)
+print(context["notes"], context["rounds"])
+```
+
+- A plain step with a second parameter gets the context; one-parameter steps are
+  unchanged. A `next` function may take it as a second parameter too.
+- `save="notes"` stores the stage's output under that key (an attribute, when the
+  context is an object). `prompt=` builds what the stage is asked from the state and the
+  context, instead of the previous output.
+- In a `Pipeline`, wrap the step: `("research", Stage(researcher, save="notes"))`, with
+  `Stage` from `synaptic.run`.
+- The context belongs to the run, not to the flow. A paused run keeps it until
+  `resume`; after a restart, pass `context=` to `resume` yourself.
+- With the journal on, each `stage_end` entry records the context when it is
+  JSON-serialisable.
+- An agent's tools do not see the context; only steps, `prompt` and `next` do.
+
 ### Waiting for a person
 
 When a stage's agent [pauses](agent.md#waiting-for-a-person), the pipeline stops there:

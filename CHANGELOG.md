@@ -2,6 +2,7 @@
 
 ## Unreleased — integration qualification
 
+- Shared run context for `Flow` and `Pipeline`: `run`/`arun`/`astream(..., context=...)` gives every stage one dict or object to read and change. A step or `next` function with a second parameter receives it; `Flow.add(..., prompt=, save=)` and `Stage(step, prompt=, save=)` build an agent's input from it and store its output in it. Kept across pause and resume; recorded on `stage_end` journal entries.
 - Agents as `Pipeline` steps and `Flow` nodes: `astream` yields every stage's chunks tagged with the stage, `stage_start` / `stage_end` events, one journal run for all stages, abort, and a paused stage pauses and resumes the pipeline. `Flow.add(name, agent, next=...)`; `start=` begins at a named stage.
 - Fixed: compacting an empty history raised `IndexError`.
 - Docs: streaming examples skip the final chunk (it repeats the whole text); the Flow and Pipeline examples now run as written.

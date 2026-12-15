@@ -1,6 +1,7 @@
 from .retry import Retry, retry
 from ._retry_policy import RetryPolicy, transient
 from .flow import Flow, Pipeline, NodeResult
+from ._stage_values import Stage
 
 from .scheduling import ThreadScheduler
 from .ledger import Ledger
@@ -14,6 +15,7 @@ __all__ = [
     "Flow",
     "Pipeline",
     "NodeResult",
+    "Stage",
     "ThreadScheduler",
     "Ledger",
     "replay",
